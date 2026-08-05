@@ -1,0 +1,10 @@
+{
+  "folders": [
+    { "name": "Ballie Mobile", "path": "." },
+    { "name": "Ballie Backend", "path": "../ballie" }
+  ],
+  "settings": {
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "editor.formatOnSave": true
+  }
+}

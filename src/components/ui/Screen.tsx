@@ -1,0 +1,31 @@
+import type { PropsWithChildren } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { colors } from '@/theme/tokens';
+
+type Props = PropsWithChildren<ScrollViewProps & { scroll?: boolean }>;
+
+export function Screen({ children, scroll = true, contentContainerStyle, ...props }: Props) {
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      {scroll ? (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, contentContainerStyle]}
+          {...props}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.content, styles.fill]}>{children}</View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.canvas },
+  content: { paddingHorizontal: 20, paddingBottom: 32 },
+  fill: { flex: 1 },
+});

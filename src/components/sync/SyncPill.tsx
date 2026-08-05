@@ -1,0 +1,25 @@
+import { CloudOff, RefreshCw } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+import { useSyncStore } from '@/stores/sync-store';
+import { colors, radius } from '@/theme/tokens';
+
+export function SyncPill() {
+  const { status, sync } = useSyncStore();
+  const offline = status === 'offline';
+  const label = status === 'syncing' ? 'Syncing' : offline ? 'Offline' : status === 'error' ? 'Retry sync' : 'Synced';
+  const Icon = offline ? CloudOff : RefreshCw;
+  return (
+    <Pressable onPress={() => void sync()} style={[styles.pill, offline && styles.offline]}>
+      <Icon size={14} color={offline ? colors.warning : colors.secondary} />
+      <Text style={[styles.label, offline && styles.offlineLabel]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: colors.secondarySoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 7 },
+  offline: { backgroundColor: colors.warningSoft },
+  label: { color: colors.secondary, fontSize: 12, fontWeight: '700' },
+  offlineLabel: { color: colors.warning },
+});
