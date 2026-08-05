@@ -17,8 +17,8 @@ export type BootstrapData = {
 };
 
 export type PullTable = {
-  records: Array<Record<string, unknown>>;
-  deletions: Array<{ sync_uuid: string; server_id?: string | number; deleted_at?: string }>;
+  records: Record<string, unknown>[];
+  deletions: { sync_uuid: string; server_id?: string | number; deleted_at?: string }[];
   has_more: boolean;
   next_cursor: string | null;
 };
@@ -35,4 +35,9 @@ export type PushResult = {
   server_response?: { conflict_id?: number; server?: Record<string, unknown> };
 };
 
-export type PushData = { results: PushResult[]; applied_count: number; conflict_count: number; failed_count: number };
+export type PushData = {
+  results: PushResult[];
+  applied_count: number;
+  conflict_count: number;
+  failed_count: number;
+};

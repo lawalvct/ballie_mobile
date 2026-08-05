@@ -61,10 +61,14 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --dev-client",
+    "start:dev-client": "expo start --dev-client",
+    "start:go": "expo start --go",
     "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo start --dev-client --android",
+    "android:go": "expo start --go --android",
+    "ios": "expo start --dev-client --ios",
+    "ios:go": "expo start --go --ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",

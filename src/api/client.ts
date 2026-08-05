@@ -1,9 +1,9 @@
-import axios, { AxiosError } from 'axios';
+import { AxiosError, create, isAxiosError } from 'axios';
 
 import { env } from '@/config/env';
 import { getCachedSession } from '@/storage/session-vault';
 
-export const apiClient = axios.create({
+export const apiClient = create({
   baseURL: env.apiUrl,
   timeout: 30_000,
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -18,7 +18,7 @@ apiClient.interceptors.request.use((config) => {
 type ErrorBody = { message?: string; errors?: Record<string, string[]> };
 
 export function getApiErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<ErrorBody>(error)) {
+  if (!isAxiosError<ErrorBody>(error)) {
     return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
   }
   const axiosError = error as AxiosError<ErrorBody>;

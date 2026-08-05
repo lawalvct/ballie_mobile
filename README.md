@@ -15,9 +15,31 @@ Native-first Ballie companion app built with Expo SDK 57, React Native, Expo Rou
 
 1. Copy `.env.example` to `.env.local` when a non-production API URL is needed.
 2. Run `npm install`.
-3. Run `npx expo start --dev-client`.
+3. Install a Ballie development build on the device. To create one with EAS:
+
+   ```bash
+   npx eas build --profile development --platform android
+   ```
+
+4. Start Metro and open the installed development client:
+
+   ```bash
+   npm run android
+   ```
 
 Use a development build for SQLCipher, background tasks and native authentication. Expo Go is not the target runtime for this project.
+
+For a temporary layout-only preview in Expo Go, run:
+
+```bash
+npm run android:go
+```
+
+Expo Go must not be used to sign off encryption, background sync, biometrics, native branding, notifications or store behaviour.
+
+### Android system navigation
+
+The bottom tab bar derives its height and padding from the device's safe-area inset. Test both Android gesture navigation and Android three-button navigation on a physical device whenever bottom tabs, sticky actions or bottom sheets change.
 
 ## Quality checks
 
