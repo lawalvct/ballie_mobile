@@ -3,31 +3,29 @@ import { create } from 'zustand';
 import * as authApi from '@/api/auth';
 import { getApiErrorMessage } from '@/api/client';
 import { clearSession, loadSession, saveSession } from '@/storage/session-vault';
-import type { AuthSession, LoginData, WorkspaceOption } from '@/types/api';
+import { useSyncStore } from '@/stores/sync-store';
+import { unregisterBackgroundSync } from '@/sync/background';
+import type { AuthSession, LoginData } from '@/types/api';
 
-type PendingLogin = { email: string; password: string; workspaces: WorkspaceOption[] };
 type AuthState = {
   status: 'hydrating' | 'signed-out' | 'signed-in';
   session: AuthSession | null;
-  pendingLogin: PendingLogin | null;
   error: string | null;
   hydrate: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  chooseWorkspace: (tenantId: number) => Promise<void>;
   signOut: () => Promise<void>;
+  expireSession: () => Promise<void>;
   clearError: () => void;
 };
 
-function isWorkspaceChoice(data: LoginData): data is Extract<LoginData, { multiple_tenants: true }> {
-  return 'multiple_tenants' in data && data.multiple_tenants === true;
-}
-
-function toSession(data: Exclude<LoginData, { multiple_tenants: true }>): AuthSession {
+function toSession(data: LoginData): AuthSession {
   return { token: data.token, tokenType: data.token_type, tenant: data.tenant, user: data.user };
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  status: 'hydrating', session: null, pendingLogin: null, error: null,
+export const useAuthStore = create<AuthState>((set) => ({
+  status: 'hydrating',
+  session: null,
+  error: null,
   hydrate: async () => {
     const session = await loadSession();
     set({ session, status: session ? 'signed-in' : 'signed-out' });
@@ -36,35 +34,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ error: null });
     try {
       const data = await authApi.login(email.trim().toLowerCase(), password);
-      if (isWorkspaceChoice(data)) {
-        set({ pendingLogin: { email: data.email, password, workspaces: data.tenants } });
-        return;
-      }
       const session = toSession(data);
       await saveSession(session);
-      set({ session, pendingLogin: null, status: 'signed-in' });
+      set({ session, status: 'signed-in' });
     } catch (error) {
       set({ error: getApiErrorMessage(error), status: 'signed-out' });
       throw error;
     }
   },
-  chooseWorkspace: async (tenantId) => {
-    const pending = get().pendingLogin;
-    if (!pending) return;
-    try {
-      const data = await authApi.selectTenant(pending.email, pending.password, tenantId);
-      if (isWorkspaceChoice(data)) throw new Error('Workspace selection was not accepted.');
-      const session = toSession(data);
-      await saveSession(session);
-      set({ session, pendingLogin: null, status: 'signed-in', error: null });
-    } catch (error) {
-      set({ error: getApiErrorMessage(error) });
-      throw error;
-    }
-  },
   signOut: async () => {
+    const session = useAuthStore.getState().session;
+    if (session) await authApi.logout(session.tenant.slug).catch(() => undefined);
+    await unregisterBackgroundSync().catch(() => undefined);
     await clearSession();
-    set({ session: null, pendingLogin: null, status: 'signed-out', error: null });
+    useSyncStore.getState().reset();
+    set({ session: null, status: 'signed-out', error: null });
+  },
+  expireSession: async () => {
+    await unregisterBackgroundSync().catch(() => undefined);
+    await clearSession();
+    useSyncStore.getState().reset();
+    set({ session: null, status: 'signed-out', error: 'Your session expired. Please sign in again.' });
   },
   clearError: () => set({ error: null }),
 }));

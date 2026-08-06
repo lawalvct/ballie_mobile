@@ -21,8 +21,8 @@
    - Offline-safe invoice composer with sticky actions above the Android system area.
 
 3. `03-identity-access-flow.png`
-   - Ballie unlock, global login, and workspace selection.
-   - Uses Ballie branding before tenant selection and tenant logos at workspace selection.
+   - Ballie unlock, global login, and an obsolete workspace-selection concept.
+   - The workspace-selection screen is rejected and must not be implemented; Ballie resolves one company per account.
 
 4. `04-operations-offline-flow.png`
    - Products/stock, POS cart, and Sync Centre.
@@ -30,8 +30,8 @@
 
 ## Approved design direction represented
 
-- Ballie branding is prominent on splash, unlock, login, workspace selection, and product/about surfaces.
-- After login, the tenant/company logo and company name become the primary workspace identity.
+- Ballie branding appears only on splash and login screens.
+- Every operational screen uses the tenant/company logo and company name as the primary identity. There is no company picker.
 - When a tenant logo is unavailable, the UI may generate a readable company monogram.
 - Fixed bottom navigation uses four destinations: Home, Sales, Money, and More.
 - Tenant modules and role permissions determine the content inside those destinations; tab positions remain stable.
@@ -103,7 +103,7 @@ Colours must be checked for WCAG contrast before they are frozen. Tenant brand c
 
 ### Home/dashboard anchor
 
-Create an implementation-ready Android Home screen for an SME accounting platform. Use the supplied Ballie logo and current physical-device screenshot as references. Show a tenant logo and company name, sync status, business overview, money-in/money-out actions, invoices/customers/products/cash summaries, recent activity, and Home/Sales/Money/More navigation. Keep the app tab bar fully above a separate Android three-button system navigation region.
+Create an implementation-ready Android Home screen for an SME accounting platform. Use the current physical-device screenshot as a layout reference, but do not display the Ballie logo on this authenticated screen. Show the tenant logo and company name, sync status, business overview, money-in/money-out actions, invoices/customers/products/cash summaries, recent activity, and Home/Sales/Money/More navigation. Keep the app tab bar fully above a separate Android three-button system navigation region.
 
 ### Sales and invoice flow
 
@@ -111,7 +111,7 @@ Using the Home screen as the visual anchor, create a two-screen board: a searcha
 
 ### Identity and access
 
-Using the supplied Ballie mark, create a three-screen board for secure local unlock, global email/password login without a business-URL field, and multi-workspace selection with tenant logos. Keep Ballie branding primary before workspace selection and reserve the Android bottom system inset.
+Using the supplied Ballie mark, create login and secure local-unlock screens without a business-URL or company-selection field. A successful login resolves the account's single company automatically. Limit the Ballie logo to splash/login and use tenant identity for authenticated unlock. Reserve the Android bottom system inset.
 
 ### Operations and offline support
 
@@ -134,4 +134,3 @@ Using the same component system, create products/stock, POS cart, and Sync Centr
 ## Next visual pack after V1 approval
 
 The next design pack should cover customer detail/payment capture, physical stock count, attendance, reports, notification centre, More/modules, and permission/error states.
-

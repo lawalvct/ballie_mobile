@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ballie",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.ballietechnology.ballie",
@@ -58,6 +58,19 @@
         }
       ],
       "expo-background-task",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Ballie to scan your workplace attendance QR code."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6D3BF5",
+          "defaultChannel": "business-alerts"
+        }
+      ],
       [
         "expo-local-authentication",
         {

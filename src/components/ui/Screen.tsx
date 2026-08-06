@@ -8,7 +8,7 @@ type Props = PropsWithChildren<ScrollViewProps & { scroll?: boolean }>;
 
 export function Screen({ children, scroll = true, contentContainerStyle, ...props }: Props) {
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {scroll ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"

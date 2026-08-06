@@ -1,6 +1,7 @@
 import { AxiosError, create, isAxiosError } from 'axios';
 
 import { env } from '@/config/env';
+import { notifyUnauthorized } from '@/api/session-events';
 import { getCachedSession } from '@/storage/session-vault';
 
 export const apiClient = create({
@@ -15,7 +16,15 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-type ErrorBody = { message?: string; errors?: Record<string, string[]> };
+type ErrorBody = { message?: string; code?: string; errors?: Record<string, string[]> };
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (isAxiosError(error) && error.response?.status === 401) notifyUnauthorized();
+    return Promise.reject(error);
+  },
+);
 
 export function getApiErrorMessage(error: unknown): string {
   if (!isAxiosError<ErrorBody>(error)) {
@@ -26,6 +35,10 @@ export function getApiErrorMessage(error: unknown): string {
   const body = axiosError.response.data;
   const fieldMessage = body?.errors ? Object.values(body.errors).flat()[0] : undefined;
   return fieldMessage ?? body?.message ?? 'The request could not be completed.';
+}
+
+export function getApiErrorCode(error: unknown): string | null {
+  return isAxiosError<ErrorBody>(error) ? error.response?.data?.code ?? null : null;
 }
 
 export const tenantApiPath = (tenantSlug: string, path: string) =>

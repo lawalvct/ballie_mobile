@@ -5,9 +5,10 @@ import { useSyncStore } from '@/stores/sync-store';
 import { colors, radius } from '@/theme/tokens';
 
 export function SyncPill() {
-  const { status, sync } = useSyncStore();
+  const { status, sync, counts } = useSyncStore();
   const offline = status === 'offline';
-  const label = status === 'syncing' ? 'Syncing' : offline ? 'Offline' : status === 'error' ? 'Retry sync' : 'Synced';
+  const queued = counts.pending + counts.failed + counts.conflicts;
+  const label = status === 'syncing' ? 'Syncing' : offline ? `Offline${queued ? ` · ${queued} queued` : ''}` : status === 'error' ? 'Retry sync' : queued ? `${queued} pending` : 'Synced';
   const Icon = offline ? CloudOff : RefreshCw;
   return (
     <Pressable onPress={() => void sync()} style={[styles.pill, offline && styles.offline]}>

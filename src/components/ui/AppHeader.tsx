@@ -1,0 +1,32 @@
+import { router } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { colors } from '@/theme/tokens';
+
+type Props = { title: string; subtitle?: string; back?: boolean; action?: React.ReactNode };
+
+export function AppHeader({ title, subtitle, back, action }: Props) {
+  return (
+    <View style={styles.row}>
+      {back ? (
+        <Pressable accessibilityLabel="Go back" hitSlop={10} onPress={() => router.back()} style={styles.back}>
+          <ArrowLeft size={22} color={colors.ink} />
+        </Pressable>
+      ) : null}
+      <View style={styles.copy}>
+        <Text numberOfLines={1} style={styles.title}>{title}</Text>
+        {subtitle ? <Text numberOfLines={1} style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
+      {action}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { minHeight: 70, paddingTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  back: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1 },
+  title: { color: colors.ink, fontSize: 24, fontWeight: '800' },
+  subtitle: { color: colors.inkMuted, fontSize: 12, marginTop: 3 },
+});

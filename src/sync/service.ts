@@ -8,24 +8,45 @@ import { apiClient, tenantApiPath } from '@/api/client';
 import type { ApiEnvelope } from '@/types/api';
 import type { BootstrapData, PullData, PushData, SyncMutation } from '@/sync/types';
 
-const DEVICE_KEY = 'ballie.device.uuid.v1';
+const DEVICE_KEY = 'ballie.device.uuid.v2';
+const PUSH_TOKEN_KEY = 'ballie.notifications.push-token.v1';
+const PUSH_ENABLED_KEY = 'ballie.notifications.enabled.v1';
 
-export async function getDeviceUuid(): Promise<string> {
-  const existing = await SecureStore.getItemAsync(DEVICE_KEY);
+export async function getDeviceUuid(scopeKey: string): Promise<string> {
+  const key = `${DEVICE_KEY}.${scopeKey}`;
+  const existing = await SecureStore.getItemAsync(key);
   if (existing) return existing;
   const uuid = Crypto.randomUUID();
-  await SecureStore.setItemAsync(DEVICE_KEY, uuid);
+  await SecureStore.setItemAsync(key, uuid);
   return uuid;
 }
 
-export async function registerDevice(tenantSlug: string, deviceUuid: string): Promise<void> {
-  await apiClient.post(tenantApiPath(tenantSlug, 'sync/register-device'), {
+export async function registerDevice(tenantSlug: string, deviceUuid: string, scopeKey: string, pushToken?: string | null): Promise<void> {
+  const notificationEnabled = await SecureStore.getItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`);
+  const storedPushToken = pushToken === undefined
+    ? await SecureStore.getItemAsync(`${PUSH_TOKEN_KEY}.${scopeKey}`)
+    : pushToken;
+  const payload: Record<string, unknown> = {
     device_uuid: deviceUuid,
     device_name: Device.deviceName ?? 'Ballie Mobile',
     platform: Platform.OS,
     app_version: Application.nativeApplicationVersion ?? '0.1.0',
     os_version: String(Platform.Version),
-  });
+  };
+  if (storedPushToken !== null) payload.push_token = storedPushToken;
+  if (pushToken === null || notificationEnabled === '0') payload.push_token = null;
+  await apiClient.post(tenantApiPath(tenantSlug, 'sync/register-device'), payload);
+}
+
+export async function savePushToken(scopeKey: string, token: string | null): Promise<void> {
+  const key = `${PUSH_TOKEN_KEY}.${scopeKey}`;
+  if (token) await SecureStore.setItemAsync(key, token);
+  else await SecureStore.deleteItemAsync(key);
+  await SecureStore.setItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`, token ? '1' : '0');
+}
+
+export async function isPushEnabled(scopeKey: string): Promise<boolean> {
+  return await SecureStore.getItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`) === '1';
 }
 
 export async function getBootstrap(tenantSlug: string): Promise<BootstrapData> {
@@ -34,11 +55,18 @@ export async function getBootstrap(tenantSlug: string): Promise<BootstrapData> {
 }
 
 export async function pullTable(input: {
-  tenantSlug: string; deviceUuid: string; table: string; lastPulledAt: string | null;
+  tenantSlug: string;
+  deviceUuid: string;
+  table: string;
+  lastPulledAt: string | null;
+  cursor: string | null;
+  deletionCursor: string | null;
 }): Promise<PullData> {
   const response = await apiClient.post<ApiEnvelope<PullData>>(tenantApiPath(input.tenantSlug, 'sync/pull'), {
     device_uuid: input.deviceUuid,
     last_pulled_at: input.lastPulledAt,
+    cursors: input.cursor ? { [input.table]: input.cursor } : undefined,
+    deletion_cursors: input.deletionCursor ? { [input.table]: input.deletionCursor } : undefined,
     tables: [input.table],
     limit: 500,
   });

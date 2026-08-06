@@ -18,3 +18,9 @@ export async function registerBackgroundSync(): Promise<void> {
   const registered = await TaskManager.isTaskRegisteredAsync(SYNC_TASK);
   if (!registered) await BackgroundTask.registerTaskAsync(SYNC_TASK, { minimumInterval: 30 });
 }
+
+export async function unregisterBackgroundSync(): Promise<void> {
+  if (await TaskManager.isTaskRegisteredAsync(SYNC_TASK)) {
+    await BackgroundTask.unregisterTaskAsync(SYNC_TASK);
+  }
+}

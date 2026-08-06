@@ -4,8 +4,8 @@
 
 | Item | Value |
 | --- | --- |
-| Plan status | Proposed baseline for execution |
-| Last reviewed | 5 August 2026 |
+| Plan status | 1.0 implementation milestone complete; beta and store-release validation remain |
+| Last reviewed | 6 August 2026 |
 | Mobile repository | `C:\laragon\www\ballie_mobile` |
 | Backend/web repository | `C:\laragon\www\ballie` |
 | Current mobile version | `0.1.0` |
@@ -15,6 +15,19 @@
 | API base | `https://ballie.co/api/v1` in production |
 
 This document is the single roadmap for product scope, offline behaviour, backend work, mobile implementation, testing, and store release. Update it whenever an API contract, scope decision, or release gate changes.
+
+## Implementation milestone — 6 August 2026
+
+The approved 1.0 daily-operation journeys are now implemented across the mobile and Laravel repositories. This milestone includes capability-gated authentication/bootstrap, encrypted user-and-tenant-scoped offline storage, bidirectional sync and conflict recovery, dashboard and search, CRM entities, quotations and invoices, inventory workflows, POS, attendance, report snapshots, notifications, document sharing, settings/support handoffs, and Android safe-area handling.
+
+The implementation quality gates completed at this milestone are:
+
+- Mobile TypeScript, lint, Jest (4 suites / 9 tests), and Expo Doctor (20/20 checks).
+- Laravel mobile-focused test suite (70 tests / 422 assertions).
+- Local Android release APK generation and signature/package inspection.
+- One approved EAS internal Android APK build completed as the shared release-candidate artefact (`d8f4e99f-1317-4e51-80f4-8329d2548b09`, version code 2).
+
+This is an implementation milestone, not approval for public-store production. Physical-device regression, named beta acceptance, iOS/TestFlight validation, accessibility/performance audits, privacy/store declarations, production AAB signing, and staged store rollout remain Phase 7 release gates.
 
 ---
 
@@ -28,6 +41,9 @@ This document is the single roadmap for product scope, offline behaviour, backen
 6. **Release 1.0 focuses on the documented mobile promise:** dashboard, customers/vendors, products, quotations/invoices, core inventory, POS, attendance, cached reports, notifications, and essential settings/support.
 7. **All web modules remain represented in this roadmap.** Lower-frequency or high-risk administration workflows are scheduled after 1.0 or get a safe authenticated web handoff.
 8. **Android and iOS are one product.** Every release candidate must be exercised on both platforms even if Android is distributed first.
+9. **Operational screens are tenant-branded.** Ballie branding is limited to splash and login; authenticated work surfaces use the company logo/name or a readable company monogram.
+10. **Cloud-build quota is product-controlled.** Do not submit an EAS build unless the product owner explicitly requests or approves that build.
+11. **Local Android builds are the default during development.** Use the installed Android Studio/SDK and Gradle for device builds; reserve EAS builds for explicitly approved shared/release artefacts.
 
 ---
 
@@ -36,7 +52,7 @@ This document is the single roadmap for product scope, offline behaviour, backen
 The codebase already has more than a demo foundation:
 
 - SecureStore-backed sessions and SQLCipher-encrypted SQLite.
-- Global login with tenant/workspace selection.
+- Global login that resolves the account's single company.
 - Device registration, bootstrap, pull, push, outbox idempotency, server versions, and persisted conflicts.
 - Background sync scaffolding and an EAS-linked Android preview build.
 - A working four-area shell: Home, Sales, Money, and More.
@@ -178,7 +194,7 @@ The app uses this snapshot to hide inaccessible destinations and disable actions
 
 | Module / capability | 1.0 target | Long-term mobile target | Offline | Current backend signal | Priority |
 | --- | --- | --- | --- | --- | --- |
-| Authentication / workspace | Native global login, workspace selection, logout, recovery, app lock | Session/device management and social login if justified | First login O0; later unlock cached | Foundation exists; auth security needs hardening | P0 |
+| Authentication / company | Native global login, automatic company resolution, logout, recovery, app lock | Session/device management and social login if justified | First login O0; later unlock cached | Foundation exists; auth security needs hardening | P0 |
 | Dashboard | Cached summary, alerts, recent transactions, balances, top items, quick actions | Configurable widgets and favourites | O1 | Strong online API; partial report manifest | P1 |
 | Global search | Customers, vendors, products, documents from local data | Cross-module ranked search and recent searches | O1/O2 data | Needs a mobile search contract for non-local modules | P1 |
 | CRM customers | Native list/detail/create/edit, contact, balance summary | Activities, reminders, payments, imports | O2 CRUD | Online + sync CRUD ready | P1 |
@@ -226,7 +242,7 @@ The app uses this snapshot to hide inaccessible destinations and disable actions
 
 Release 1.0 is ready when a permitted user can complete these journeys reliably:
 
-- Sign in, select a workspace, understand offline availability, and switch/logout without cross-tenant leakage.
+- Sign in to the account's company, understand offline availability, and logout without cross-company leakage.
 - Open a cached dashboard and see when it was last refreshed.
 - Find, create, and edit customers/vendors and products while offline.
 - Create a quotation or invoice offline, restart the app, reconnect, and receive exactly one canonical server document.
@@ -245,7 +261,7 @@ This is meaningful mobile parity for daily operations. The remaining matrix driv
 ### Core rules
 
 1. First authentication and initial tenant bootstrap require connectivity.
-2. Later offline access uses the previously authenticated encrypted workspace, optionally protected by biometric/PIN app lock. Biometrics unlock local data; they do not replace server authentication.
+2. Later offline access uses the previously authenticated encrypted company data, optionally protected by biometric/PIN app lock. Biometrics unlock local data; they do not replace server authentication.
 3. Every offline mutation gets a client UUID and unique `client_mutation_id` before it is committed locally.
 4. The domain record and outbox entry are saved in one SQLite transaction.
 5. The server owns canonical document numbers, posting, ledger effects, stock effects, balances, tax finalisation, and protected fields.
@@ -291,7 +307,7 @@ The UI must expose pending, failed, and conflicted items globally and on each af
 ### Data retention and tenant isolation
 
 - Scope encrypted local data by both user and tenant, not tenant alone.
-- Close the active database, cancel queries, clear in-memory state, and stop background work before switching identity/workspace.
+- Close the active database, cancel queries, clear in-memory state, and stop background work before signing out or changing account.
 - Decide explicitly whether logout purges everything or securely retains unsynced work behind reauthentication. Default recommendation: block logout with unsynced work unless the user confirms secure retention or discard.
 - A revoked device or membership must lose access on the next online check; highly sensitive cached payroll/admin data should have a short revalidation window.
 - Purge cached files and reports according to a documented retention policy.
@@ -302,7 +318,7 @@ The UI must expose pending, failed, and conflicted items globally and on each af
 
 ### Technology decision
 
-Continue with Expo SDK 57, React Native, TypeScript, Expo Router, Expo SQLite with SQLCipher, SecureStore, TanStack Query, Zustand for limited app state, Axios, React Hook Form, Zod, FlashList, and EAS Build/Submit/Update where configured correctly.
+Continue with Expo SDK 57, React Native, TypeScript, Expo Router, Expo SQLite with SQLCipher, SecureStore, TanStack Query, Zustand for limited app state, Axios, React Hook Form, Zod, and FlashList. Use local Android Studio/Gradle builds for routine development; use EAS Build/Submit/Update only when explicitly approved and configured correctly.
 
 Do not introduce Realm or WatermelonDB. Ballie already owns a Laravel sync protocol; a second sync framework would duplicate conflict, identity, and server rules.
 
@@ -412,8 +428,8 @@ The API is broad, but route count is not a readiness measure. The following are 
 
 ### P0 security gates
 
-- [ ] Verify a password before global login reveals tenant/workspace membership.
-- [ ] Prevent the email-check flow from becoming a workspace enumeration endpoint.
+- [x] Verify a password before global login resolves the user's company.
+- [x] Prevent the email-check flow from becoming a company-enumeration endpoint.
 - [ ] Add/verify active-tenant, subscription, onboarding, module-access, and fine-grained permission middleware across tenant APIs.
 - [ ] Protect Admin user/role/permission APIs with owner/permission rules.
 - [ ] Protect accounting, inventory, payroll, POS, projects, e-commerce, reports, and statutory endpoints consistently.
@@ -546,7 +562,7 @@ Mobile/platform:
 - [ ] Build the design-system primitives: typography, spacing, colours, buttons, fields, cards, list rows, chips, sheets, dialogs, skeletons, empty/error/offline states.
 - [ ] Add a single protected route guard and recoverable startup/database/auth failure screen.
 - [ ] Handle 401/403/409/422/426/429/5xx responses consistently.
-- [ ] Integrate server logout, token/session expiry, background-task unregistering, and safe workspace switching.
+- [ ] Integrate server logout, token/session expiry, background-task unregistering, and safe account changes.
 - [ ] Add optional biometric app lock and reauthentication for sensitive actions.
 - [ ] Isolate encrypted databases and caches per user + tenant.
 - [ ] Introduce ordered schema migrations and relational domain repositories.
@@ -694,7 +710,7 @@ Every new offline mutation repeats the Phase 0 classification and contract proce
 | Laravel/API contract | Request/response schemas, auth, module/permission negatives, idempotency, business errors |
 | Sync integration | Duplicates, timeouts, out-of-order records, tied cursors, deletions, partial batches, conflicts, token expiry |
 | Component | Forms, loading/empty/error/offline states, keyboard, accessibility labels, dynamic type |
-| E2E | Login, workspace, offline customer/product, invoice, POS, attendance, reconnect, conflict, logout, app lock |
+| E2E | Login, company bootstrap, offline customer/product, invoice, POS, attendance, reconnect, conflict, logout, app lock |
 | Native device | SQLCipher, biometric, background task, push, camera, files/share/print on real Android/iOS |
 | Performance | Startup, list scrolling, SQLite queries, memory, large bootstrap, sync duration, package size |
 
@@ -712,7 +728,7 @@ Use Maestro for primary cross-platform journeys unless a spike proves another E2
 - More tombstones than one pull page.
 - Token expiry during push and during pull.
 - Permission, module, subscription, or tenant state changes while offline.
-- Switch workspace with pending work.
+- Sign out or change account with pending work.
 - App update with pending work and a database migration.
 - Clock skew and timezone/DST-sensitive records.
 - Crash after local commit but before network request.
@@ -756,7 +772,7 @@ A feature is done only when:
 
 - Store access/refresh tokens and DB keys only in platform secure storage.
 - Encrypt local databases with SQLCipher and verify encryption in native builds.
-- Do not persist passwords; replace workspace selection based on remembered passwords with a short-lived backend selection token.
+- Do not persist passwords. A login resolves exactly one company; ambiguous legacy duplicate-company accounts fail safely for support resolution.
 - Use least-privilege token abilities, server permissions, module gates, tenant scope, and record-level ownership.
 - Treat client permissions as presentation hints only.
 - Redact tokens, passwords, financial line details, payroll values, bank data, and unnecessary PII from logs/crash reports.
@@ -900,7 +916,7 @@ Builds must display the non-production environment clearly. A missing environmen
 
 These findings are part of the plan until fixed or disproven with tests:
 
-- [ ] Global auth validates credentials before revealing memberships.
+- [x] Global auth validates credentials and resolves one company without a company picker; ambiguous legacy duplicates fail without revealing company details.
 - [ ] Tenant API consistently enforces active tenant, subscription, module, and permissions.
 - [ ] Admin API is not available to an ordinary authenticated tenant user.
 - [ ] Attendance is bound to the authenticated employee.
@@ -970,6 +986,9 @@ Where documentation and implementation differ, tested backend behaviour and an a
 | Decision | Owner | Date | Status / notes |
 | --- | --- | --- | --- |
 | Approve 1.0 journey scope | Product | 5 August 2026 | Approved |
+| Operational branding policy | Product | 5 August 2026 | Ballie logo only on splash/login; tenant identity after authentication |
+| EAS build submission policy | Product | 5 August 2026 | Explicit product approval required for every cloud build |
+| Local Android build policy | Product + Engineering | 5 August 2026 | Android Studio/SDK and Gradle are the default development build path |
 | Approve navigation/design system | Product + Design |  | Concept pack V1 generated 5 August 2026; awaiting approval |
 | Approve offline conflict policies | Product + Backend + Mobile |  | Pending |
 | Approve tenant/user cache retention | Security + Product |  | Pending |

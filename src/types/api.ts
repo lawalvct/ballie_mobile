@@ -25,24 +25,9 @@ export type AuthSession = {
   tenant: TenantSummary;
 };
 
-export type WorkspaceOption = {
-  tenant_id: number;
-  tenant_slug: string;
-  tenant_name: string;
-  user_role?: string;
+export type LoginData = {
+  user: SessionUser;
+  token: string;
+  token_type: 'Bearer';
+  tenant: TenantSummary;
 };
-
-export type LoginData =
-  | {
-      multiple_tenants: true;
-      email: string;
-      tenants: WorkspaceOption[];
-      message?: string;
-    }
-  | {
-      user: SessionUser;
-      token: string;
-      token_type: 'Bearer';
-      tenant: TenantSummary;
-      multiple_tenants?: false;
-    };

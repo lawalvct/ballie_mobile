@@ -8,11 +8,35 @@ export type SyncMutation = {
 };
 
 export type BootstrapData = {
+  tenant: {
+    id: number;
+    slug: string;
+    name: string;
+    logo_url?: string | null;
+    is_active: boolean;
+    enabled_modules: string[];
+    module_features: Record<string, unknown>;
+    subscription: {
+      status: string;
+      trial_ends_at?: string | null;
+      subscription_ends_at?: string | null;
+      can_access: boolean;
+    };
+    currency?: { code?: string; symbol?: string };
+  };
+  user: { id: number; name: string; email: string; role?: string };
+  permissions: string[];
   sync: {
     schema_version: number;
     server_time: string;
     pullable_tables: string[];
     pushable_tables: string[];
+    tables?: Record<string, {
+      pullable: boolean;
+      pushable: boolean;
+      allowed_actions: string[];
+      dependencies: string[];
+    }>;
   };
 };
 
@@ -20,7 +44,10 @@ export type PullTable = {
   records: Record<string, unknown>[];
   deletions: { sync_uuid: string; server_id?: string | number; deleted_at?: string }[];
   has_more: boolean;
+  has_more_records: boolean;
+  has_more_deletions: boolean;
   next_cursor: string | null;
+  next_deletion_cursor: string | null;
 };
 
 export type PullData = { server_time: string; tables: Record<string, PullTable> };
@@ -30,9 +57,15 @@ export type PushResult = {
   table: string;
   sync_uuid: string;
   status: 'applied' | 'skipped' | 'conflict' | 'failed';
-  code?: string;
-  message?: string;
-  server_response?: { conflict_id?: number; server?: Record<string, unknown> };
+  error_code?: string;
+  error_message?: string;
+  server_response?: {
+    conflict_id?: number;
+    server_id?: string | number;
+    server_version?: number;
+    server?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
 };
 
 export type PushData = {
