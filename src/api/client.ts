@@ -2,9 +2,13 @@ import { AxiosError, create, isAxiosError } from 'axios';
 
 import { env } from '@/config/env';
 import { notifyUnauthorized } from '@/api/session-events';
+import { logApiError, logApiRequest, logApiResponse } from '@/api/dev-network-logger';
 import { getCachedSession } from '@/storage/session-vault';
 
 export const apiClient = create({
+  // React Native DevTools records XMLHttpRequest traffic. Selecting the XHR
+  // adapter explicitly keeps Axios calls visible in its Network panel.
+  adapter: 'xhr',
   baseURL: env.apiUrl,
   timeout: 30_000,
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -13,14 +17,19 @@ export const apiClient = create({
 apiClient.interceptors.request.use((config) => {
   const session = getCachedSession();
   if (session) config.headers.Authorization = `${session.tokenType} ${session.token}`;
+  logApiRequest(config);
   return config;
 });
 
 type ErrorBody = { message?: string; code?: string; errors?: Record<string, string[]> };
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    logApiResponse(response);
+    return response;
+  },
   (error: unknown) => {
+    logApiError(error);
     if (isAxiosError(error) && error.response?.status === 401) notifyUnauthorized();
     return Promise.reject(error);
   },

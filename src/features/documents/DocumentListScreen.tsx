@@ -11,7 +11,8 @@ import { sessionScopeKey } from '@/database/scope';
 import { documentConfigs, isDocumentKind, lineTotal, type DocumentKind, type DraftLine } from '@/features/documents/document-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius, shadow } from '@/theme/tokens';
+import { type ThemeColors, radius, shadow } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 function total(record: LocalRecord): number {
   const direct = Number(record.data.total_amount ?? 0);
@@ -23,6 +24,7 @@ function total(record: LocalRecord): number {
 }
 
 export function DocumentListScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ kind: string }>();
   const kind: DocumentKind = isDocumentKind(params.kind ?? '') ? params.kind as DocumentKind : 'invoices';
   const config = documentConfigs[kind];
@@ -52,7 +54,7 @@ export function DocumentListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   add: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, list: { gap: 10, paddingTop: 12, paddingBottom: 40 }, emptyList: { flexGrow: 1, justifyContent: 'center', paddingBottom: 70 },
   row: { minHeight: 88, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, ...shadow.card }, icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }, copy: { flex: 1, gap: 4 }, number: { color: colors.ink, fontSize: 15, fontWeight: '800' }, meta: { color: colors.inkMuted, fontSize: 12 },
   empty: { alignItems: 'center', paddingHorizontal: 30 }, emptyTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' }, emptyText: { color: colors.inkMuted, textAlign: 'center', fontSize: 13, lineHeight: 20, marginTop: 7 },

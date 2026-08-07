@@ -4,7 +4,8 @@ import { getDatabase } from '@/database';
 import { saveMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { getCachedSession } from '@/storage/session-vault';
-import { getBootstrap, getDeviceUuid, pullTable, pushMutations, registerDevice } from '@/sync/service';
+import { mergePulledRecord, mergePushAcknowledgement, pushError, searchTextFor } from '@/sync/reconciliation';
+import { getBootstrap, getCompanyLogoUrl, getDeviceUuid, pullTable, pushMutations, registerDevice } from '@/sync/service';
 import type { BootstrapData, SyncMutation } from '@/sync/types';
 
 type OutboxRow = {
@@ -38,6 +39,17 @@ async function performSync(): Promise<BootstrapData | null> {
 
   await registerDevice(tenantSlug, deviceUuid, scopeKey);
   const bootstrap = await getBootstrap(tenantSlug);
+  // Older API deployments did not include the logo in bootstrap. Fetch the
+  // dedicated branding payload as a compatibility fallback for tenant owners.
+  const companyLogoUrl = await getCompanyLogoUrl(tenantSlug).catch((error: unknown) => {
+    if (__DEV__) console.warn('[Company logo] branding refresh failed during sync', error);
+    return null;
+  });
+  if (companyLogoUrl) bootstrap.tenant.logo_url = companyLogoUrl;
+  if (__DEV__) console.log('[Company logo] sync source', {
+    bootstrapLogoUrl: bootstrap.tenant.logo_url ?? null,
+    brandingLogoUrl: companyLogoUrl,
+  });
   if (bootstrap.sync.schema_version > SUPPORTED_SYNC_SCHEMA_VERSION) {
     throw new Error('This Ballie Mobile version is no longer compatible with the server. Please update the app before syncing.');
   }
@@ -77,10 +89,18 @@ async function performSync(): Promise<BootstrapData | null> {
         for (const record of result.records) {
           const syncUuid = typeof record.sync_uuid === 'string' ? record.sync_uuid : null;
           if (!syncUuid) continue;
-          const searchText = Object.values(record)
-            .filter((value) => typeof value === 'string' || typeof value === 'number')
-            .join(' ')
-            .toLocaleLowerCase();
+          const existingRow = table === 'vouchers'
+            ? await db.getFirstAsync<{ payload_json: string }>(
+              `SELECT payload_json FROM sync_records_v2
+               WHERE scope_key = ? AND table_name = ? AND sync_uuid = ?`,
+              scopeKey, table, syncUuid,
+            )
+            : null;
+          const existing = existingRow
+            ? JSON.parse(existingRow.payload_json) as Record<string, unknown>
+            : null;
+          const reconciledRecord = mergePulledRecord(table, record, existing);
+          const searchText = searchTextFor(reconciledRecord);
           await db.runAsync(
             `INSERT INTO sync_records_v2
               (scope_key, table_name, sync_uuid, server_id, server_version, payload_json,
@@ -101,7 +121,7 @@ async function performSync(): Promise<BootstrapData | null> {
               updated_at = excluded.updated_at`,
             scopeKey, table, syncUuid, record.id == null ? null : String(record.id),
             typeof record.server_version === 'number' ? record.server_version : null,
-            JSON.stringify(record), searchText,
+            JSON.stringify(reconciledRecord), searchText,
             typeof record.updated_at === 'string' ? record.updated_at : pulled.server_time,
           );
         }
@@ -165,21 +185,34 @@ async function pushOutbox(scopeKey: string, tenantSlug: string, deviceUuid: stri
       for (const result of pushed.results) {
         const successful = result.status === 'applied' || result.status === 'skipped';
         const localStatus = successful ? 'synced' : result.status;
-        const error = result.error_message ?? result.error_code ?? null;
+        const error = pushError(result);
         await db.runAsync(
           `UPDATE outbox_v2 SET status = ?, attempts = attempts + 1, last_error = ?, updated_at = ?
            WHERE client_mutation_id = ? AND scope_key = ?`,
           successful ? 'sent' : result.status, error, new Date().toISOString(),
           result.client_mutation_id, scopeKey,
         );
+        const localRecord = await db.getFirstAsync<{ payload_json: string }>(
+          `SELECT payload_json FROM sync_records_v2
+           WHERE scope_key = ? AND table_name = ? AND sync_uuid = ?`,
+          scopeKey, result.table, result.sync_uuid,
+        );
+        const currentPayload = localRecord
+          ? JSON.parse(localRecord.payload_json) as Record<string, unknown>
+          : {};
+        const acknowledgedPayload = successful
+          ? mergePushAcknowledgement(result.table, currentPayload, result.server_response)
+          : currentPayload;
         await db.runAsync(
           `UPDATE sync_records_v2 SET sync_status = ?,
-            server_id = COALESCE(?, server_id), server_version = COALESCE(?, server_version)
+            server_id = COALESCE(?, server_id), server_version = COALESCE(?, server_version),
+            payload_json = ?, search_text = ?
            WHERE scope_key = ? AND table_name = ? AND sync_uuid = ?`,
           localStatus,
           result.server_response?.server_id == null ? null : String(result.server_response.server_id),
           typeof result.server_response?.server_version === 'number'
             ? result.server_response.server_version : null,
+          JSON.stringify(acknowledgedPayload), searchTextFor(acknowledgedPayload),
           scopeKey, result.table, result.sync_uuid,
         );
         if (result.status === 'conflict') {

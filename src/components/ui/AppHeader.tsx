@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/theme/tokens';
+import { type ThemeColors } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 type Props = { title: string; subtitle?: string; back?: boolean; action?: React.ReactNode };
 
 export function AppHeader({ title, subtitle, back, action }: Props) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.row}>
       {back ? (
@@ -23,7 +25,7 @@ export function AppHeader({ title, subtitle, back, action }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   row: { minHeight: 70, paddingTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1 },

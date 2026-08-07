@@ -9,7 +9,8 @@ import { Screen } from '@/components/ui/Screen';
 import { loadMeta, saveMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { useAuthStore } from '@/stores/auth-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 function display(value: unknown): string {
   if (value == null) return '—';
@@ -21,6 +22,7 @@ function display(value: unknown): string {
 }
 
 export function ReportDetailScreen() {
+  const { styles } = useThemedStyles(createStyles);
   const { key = '' } = useLocalSearchParams<{ key: string }>();
   const session = useAuthStore((state) => state.session);
   const scopeKey = session ? sessionScopeKey(session) : null;
@@ -39,4 +41,4 @@ export function ReportDetailScreen() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ notice: { padding: 12, marginVertical: 10, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: '#835000', fontSize: 12, lineHeight: 18 }, row: { padding: 14, marginBottom: 8, borderRadius: radius.md, backgroundColor: colors.surface }, label: { color: colors.inkMuted, fontSize: 11, fontWeight: '800', textTransform: 'capitalize' }, value: { color: colors.ink, fontSize: 13, lineHeight: 19, marginTop: 5 }, empty: { padding: 30, alignItems: 'center' }, emptyText: { color: colors.inkMuted, fontSize: 13 } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ notice: { padding: 12, marginVertical: 10, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: colors.warningInk, fontSize: 12, lineHeight: 18 }, row: { padding: 14, marginBottom: 8, borderRadius: radius.md, backgroundColor: colors.surface }, label: { color: colors.inkMuted, fontSize: 11, fontWeight: '800', textTransform: 'capitalize' }, value: { color: colors.ink, fontSize: 13, lineHeight: 19, marginTop: 5 }, empty: { padding: 30, alignItems: 'center' }, emptyText: { color: colors.inkMuted, fontSize: 13 } });

@@ -37,6 +37,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-status-bar",
+        {
+          "hidden": false,
+          "style": "light"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#6D3BF5",

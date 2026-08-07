@@ -1,17 +1,30 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { getDeviceUuid, registerDevice, savePushToken } from '@/sync/service';
 
 const allowedRoutes = new Set([
-  '/(tabs)', '/(tabs)/sales', '/(tabs)/money', '/(tabs)/more',
+  '/(tabs)', '/(tabs)/sales', '/(tabs)/accounting', '/(tabs)/more',
   '/sync-center', '/reports', '/attendance', '/pos', '/physical-stock',
 ]);
 
+type NotificationsModule = typeof import('expo-notifications');
+
+const isExpoGo = Constants.executionEnvironment === 'storeClient';
+let notificationsModulePromise: Promise<NotificationsModule> | null = null;
+
+async function getNotificationsModule(): Promise<NotificationsModule | null> {
+  if (isExpoGo) return null;
+  notificationsModulePromise ??= import('expo-notifications');
+  return notificationsModulePromise;
+}
+
 export async function initializeNotifications(): Promise<void> {
+  const Notifications = await getNotificationsModule();
+  if (!Notifications) return;
+
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldPlaySound: true,
@@ -31,15 +44,29 @@ export async function initializeNotifications(): Promise<void> {
 }
 
 export function subscribeToNotificationResponses(): () => void {
-  const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    const route = response.notification.request.content.data?.route;
-    if (typeof route === 'string' && allowedRoutes.has(route)) router.push(route as Href);
+  let cancelled = false;
+  let removeSubscription: (() => void) | null = null;
+
+  void getNotificationsModule().then((Notifications) => {
+    if (!Notifications || cancelled) return;
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const route = response.notification.request.content.data?.route;
+      if (typeof route === 'string' && allowedRoutes.has(route)) router.push(route as Href);
+    });
+    removeSubscription = () => subscription.remove();
   });
-  return () => subscription.remove();
+
+  return () => {
+    cancelled = true;
+    removeSubscription?.();
+  };
 }
 
 export async function enablePushNotifications(input: { scopeKey: string; tenantSlug: string }): Promise<string> {
+  if (isExpoGo) throw new Error('Push notifications require a development build and are unavailable in Expo Go.');
   if (!Device.isDevice) throw new Error('Push notifications require a physical Android or iPhone device.');
+  const Notifications = await getNotificationsModule();
+  if (!Notifications) throw new Error('Push notifications are unavailable in this app environment.');
   const current = await Notifications.getPermissionsAsync();
   const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
   if (permission.status !== 'granted') throw new Error('Notification permission was not granted. You can enable it later in device settings.');

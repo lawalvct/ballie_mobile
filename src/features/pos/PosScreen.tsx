@@ -20,11 +20,13 @@ import { sessionScopeKey } from '@/database/scope';
 import { entityName } from '@/features/entities/entity-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius, shadow } from '@/theme/tokens';
+import { type ThemeColors, radius, shadow } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 type CartLine = { product: LocalRecord; quantity: number; discount: number };
 
 export function PosScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const auth = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
   const sync = useSyncStore((state) => state.sync);
@@ -502,14 +504,14 @@ export function PosScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   notice: {
     padding: 13,
     marginVertical: 10,
     borderRadius: radius.md,
     backgroundColor: colors.warningSoft,
   },
-  noticeText: { color: '#835000', fontSize: 12, lineHeight: 18 },
+  noticeText: { color: colors.warningInk, fontSize: 12, lineHeight: 18 },
   section: { color: colors.ink, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 9 },
   register: {
     minHeight: 68,

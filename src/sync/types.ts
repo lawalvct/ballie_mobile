@@ -59,6 +59,7 @@ export type PushResult = {
   status: 'applied' | 'skipped' | 'conflict' | 'failed';
   error_code?: string;
   error_message?: string;
+  errors?: Record<string, string[] | string>;
   server_response?: {
     conflict_id?: number;
     server_id?: string | number;

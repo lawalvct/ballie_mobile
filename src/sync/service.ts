@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import { apiClient, tenantApiPath } from '@/api/client';
+import { scopedSecureStoreKey } from '@/storage/scoped-secure-store-key';
 import type { ApiEnvelope } from '@/types/api';
 import type { BootstrapData, PullData, PushData, SyncMutation } from '@/sync/types';
 
@@ -12,19 +13,30 @@ const DEVICE_KEY = 'ballie.device.uuid.v2';
 const PUSH_TOKEN_KEY = 'ballie.notifications.push-token.v1';
 const PUSH_ENABLED_KEY = 'ballie.notifications.enabled.v1';
 
+async function getScopedItem(namespace: string, scopeKey: string): Promise<string | null> {
+  return await SecureStore.getItemAsync(scopedSecureStoreKey(namespace, scopeKey));
+}
+
+async function setScopedItem(namespace: string, scopeKey: string, value: string): Promise<void> {
+  await SecureStore.setItemAsync(scopedSecureStoreKey(namespace, scopeKey), value);
+}
+
+async function deleteScopedItem(namespace: string, scopeKey: string): Promise<void> {
+  await SecureStore.deleteItemAsync(scopedSecureStoreKey(namespace, scopeKey));
+}
+
 export async function getDeviceUuid(scopeKey: string): Promise<string> {
-  const key = `${DEVICE_KEY}.${scopeKey}`;
-  const existing = await SecureStore.getItemAsync(key);
+  const existing = await getScopedItem(DEVICE_KEY, scopeKey);
   if (existing) return existing;
   const uuid = Crypto.randomUUID();
-  await SecureStore.setItemAsync(key, uuid);
+  await setScopedItem(DEVICE_KEY, scopeKey, uuid);
   return uuid;
 }
 
 export async function registerDevice(tenantSlug: string, deviceUuid: string, scopeKey: string, pushToken?: string | null): Promise<void> {
-  const notificationEnabled = await SecureStore.getItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`);
+  const notificationEnabled = await getScopedItem(PUSH_ENABLED_KEY, scopeKey);
   const storedPushToken = pushToken === undefined
-    ? await SecureStore.getItemAsync(`${PUSH_TOKEN_KEY}.${scopeKey}`)
+    ? await getScopedItem(PUSH_TOKEN_KEY, scopeKey)
     : pushToken;
   const payload: Record<string, unknown> = {
     device_uuid: deviceUuid,
@@ -39,19 +51,32 @@ export async function registerDevice(tenantSlug: string, deviceUuid: string, sco
 }
 
 export async function savePushToken(scopeKey: string, token: string | null): Promise<void> {
-  const key = `${PUSH_TOKEN_KEY}.${scopeKey}`;
-  if (token) await SecureStore.setItemAsync(key, token);
-  else await SecureStore.deleteItemAsync(key);
-  await SecureStore.setItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`, token ? '1' : '0');
+  if (token) await setScopedItem(PUSH_TOKEN_KEY, scopeKey, token);
+  else await deleteScopedItem(PUSH_TOKEN_KEY, scopeKey);
+  await setScopedItem(PUSH_ENABLED_KEY, scopeKey, token ? '1' : '0');
 }
 
 export async function isPushEnabled(scopeKey: string): Promise<boolean> {
-  return await SecureStore.getItemAsync(`${PUSH_ENABLED_KEY}.${scopeKey}`) === '1';
+  return await getScopedItem(PUSH_ENABLED_KEY, scopeKey) === '1';
 }
 
 export async function getBootstrap(tenantSlug: string): Promise<BootstrapData> {
   const response = await apiClient.get<ApiEnvelope<BootstrapData>>(tenantApiPath(tenantSlug, 'sync/bootstrap'));
   return response.data.data;
+}
+
+export async function getCompanyLogoUrl(tenantSlug: string): Promise<string | null> {
+  type BrandingPayload = {
+    branding?: { logo?: string | null; logo_url?: string | null; logo_path?: string | null };
+    logo?: string | null;
+    logo_url?: string | null;
+  };
+  const response = await apiClient.get<ApiEnvelope<BrandingPayload>>(
+    tenantApiPath(tenantSlug, 'settings/company/branding'),
+  );
+  const data = response.data.data;
+  const candidates = [data.branding?.logo_url, data.branding?.logo, data.logo_url, data.logo];
+  return candidates.find((value): value is string => typeof value === 'string' && value.trim() !== '')?.trim() ?? null;
 }
 
 export async function pullTable(input: {

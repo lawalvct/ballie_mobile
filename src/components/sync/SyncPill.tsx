@@ -2,9 +2,11 @@ import { CloudOff, RefreshCw } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function SyncPill() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { status, sync, counts } = useSyncStore();
   const offline = status === 'offline';
   const queued = counts.pending + counts.failed + counts.conflicts;
@@ -18,7 +20,7 @@ export function SyncPill() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pill: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: colors.secondarySoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 7 },
   offline: { backgroundColor: colors.warningSoft },
   label: { color: colors.secondary, fontSize: 12, fontWeight: '700' },

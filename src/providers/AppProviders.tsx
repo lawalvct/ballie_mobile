@@ -12,6 +12,7 @@ import { useSyncStore } from '@/stores/sync-store';
 import { registerBackgroundSync } from '@/sync/background';
 import { AppLockGate } from '@/security/AppLockGate';
 import { initializeNotifications, subscribeToNotificationResponses } from '@/notifications/push';
+import { useThemeStore } from '@/theme/theme-store';
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 60_000 } } }));
@@ -20,8 +21,10 @@ export function AppProviders({ children }: PropsWithChildren) {
   const sync = useSyncStore((state) => state.sync);
   const hydrateCached = useSyncStore((state) => state.hydrateCached);
   const expireSession = useAuthStore((state) => state.expireSession);
+  const hydrateTheme = useThemeStore((state) => state.hydrate);
 
   useEffect(() => { void Promise.all([hydrate(), getDatabase()]); }, [hydrate]);
+  useEffect(() => { void hydrateTheme(); }, [hydrateTheme]);
   useEffect(() => {
     void initializeNotifications();
     return subscribeToNotificationResponses();

@@ -16,6 +16,7 @@ export type TenantSummary = {
   id: number;
   slug: string;
   name: string;
+  logo_url?: string | null;
 };
 
 export type AuthSession = {

@@ -1,0 +1,620 @@
+export type DecimalInput = string | number;
+
+export type InvoiceLineDraft = {
+  productSyncUuid: string;
+  name: string;
+  description: string;
+  quantity: DecimalInput;
+  rate: DecimalInput;
+  discount: DecimalInput;
+  vatRate: DecimalInput;
+};
+
+export type InvoiceLedgerAdjustmentDraft = {
+  ledgerAccountId: string | number;
+  amount: DecimalInput;
+  narration?: string | null;
+};
+
+export type InvoiceVoucherType = {
+  id?: string | number | null;
+  code?: string | null;
+  entry_template?: string | null;
+  entryTemplate?: string | null;
+  parent_id?: string | number | null;
+  parentId?: string | number | null;
+  parent_code?: string | null;
+  parentCode?: string | null;
+  parent?: InvoiceVoucherType | null;
+};
+
+export type InvoiceFamily =
+  | 'sales_invoice'
+  | 'sales_return'
+  | 'purchase_invoice'
+  | 'purchase_return';
+
+export type InvoicePartyKind = 'customer' | 'vendor';
+
+export type InvoiceVoucherTypeClassification = {
+  isInvoice: boolean;
+  family: InvoiceFamily | null;
+  rootCode: 'SV' | 'SR' | 'PUR' | 'PR' | null;
+  partyKind: InvoicePartyKind | null;
+};
+
+export type InvoiceDraftIssue = {
+  code: string;
+  path: string;
+  message: string;
+};
+
+export type InvoiceLineCalculation = {
+  valid: boolean;
+  issues: InvoiceDraftIssue[];
+  quantity: number | null;
+  rate: number | null;
+  discount: number | null;
+  vatRate: number | null;
+  grossAmount: number | null;
+  taxableAmount: number | null;
+  vatAmount: number | null;
+  totalAmount: number | null;
+};
+
+export type InvoiceTotalsCalculation = {
+  valid: boolean;
+  issues: InvoiceDraftIssue[];
+  lines: InvoiceLineCalculation[];
+  subtotal: number | null;
+  discountTotal: number | null;
+  netSubtotal: number | null;
+  vatTotal: number | null;
+  adjustmentsTotal: number | null;
+  grandTotal: number | null;
+};
+
+export type InvoiceDraftInput = {
+  voucherType: InvoiceVoucherType | null;
+  voucherTypes?: readonly InvoiceVoucherType[];
+  invoiceDate: string;
+  dueDate?: string | null;
+  partySyncUuid: string;
+  referenceNumber?: string | null;
+  narration?: string | null;
+  termsLabel?: string | null;
+  termsAndConditions?: string | null;
+  notesLabel?: string | null;
+  notes?: string | null;
+  lines: readonly InvoiceLineDraft[];
+  additionalLedgerAdjustments?: readonly InvoiceLedgerAdjustmentDraft[];
+  status: 'draft' | 'posted';
+  provisionalNumber: string;
+};
+
+export type InvoiceDraftValidation = {
+  valid: boolean;
+  issues: InvoiceDraftIssue[];
+  totals: InvoiceTotalsCalculation;
+  voucherType: InvoiceVoucherTypeClassification;
+};
+
+export type InvoiceSyncLinePayload = {
+  product_sync_uuid: string;
+  description: string;
+  quantity: number;
+  rate: number;
+  discount: number;
+  vat_rate: number;
+};
+
+export type InvoiceSyncLedgerAdjustmentPayload = {
+  ledger_account_id: number;
+  amount: number;
+  narration: string | null;
+};
+
+type InvoiceSyncPayloadBase = {
+  voucher_type_id: number;
+  voucher_type_code: string;
+  voucher_date: string;
+  due_date: string | null;
+  reference_number: string | null;
+  narration: string | null;
+  terms_label: string | null;
+  terms_and_conditions: string | null;
+  notes_label: string | null;
+  notes: string | null;
+  items: InvoiceSyncLinePayload[];
+  additional_ledger_accounts: InvoiceSyncLedgerAdjustmentPayload[];
+  vat_enabled: boolean;
+  vat_amount: number;
+  vat_applies_to: 'items_only';
+  status: 'draft' | 'posted';
+  client_voucher_number: string;
+};
+
+export type InvoiceSyncPayload =
+  | (InvoiceSyncPayloadBase & { customer_sync_uuid: string })
+  | (InvoiceSyncPayloadBase & { vendor_sync_uuid: string });
+
+export type InvoicePayloadBuildResult =
+  | { ok: true; payload: InvoiceSyncPayload; totals: InvoiceTotalsCalculation }
+  | { ok: false; issues: InvoiceDraftIssue[]; totals: InvoiceTotalsCalculation };
+
+const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const FAMILY_BY_ROOT = {
+  SV: { family: 'sales_invoice', partyKind: 'customer' },
+  SR: { family: 'sales_return', partyKind: 'customer' },
+  PUR: { family: 'purchase_invoice', partyKind: 'vendor' },
+  PR: { family: 'purchase_return', partyKind: 'vendor' },
+} as const;
+
+type InvoiceRootCode = keyof typeof FAMILY_BY_ROOT;
+
+function issue(code: string, path: string, message: string): InvoiceDraftIssue {
+  return { code, path, message };
+}
+
+function optionalText(value: string | null | undefined): string | null {
+  const normalized = value?.trim() ?? '';
+  return normalized || null;
+}
+
+function voucherTypeId(type: InvoiceVoucherType | null): number | null {
+  if (!type) return null;
+  const raw = type.id;
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function ledgerAccountId(value: string | number): number | null {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (!/^\d+$/.test(value.trim())) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function normalizedVoucherCode(value: string | null | undefined): string {
+  return value?.trim().toUpperCase() ?? '';
+}
+
+function familyRootFromCode(value: string | null | undefined): InvoiceRootCode | null {
+  const code = normalizedVoucherCode(value);
+  if (!code) return null;
+
+  // Longest root first prevents the purchase parent PUR from being confused
+  // with the shorter purchase-return root PR.
+  const roots: readonly InvoiceRootCode[] = ['PUR', 'SV', 'SR', 'PR'];
+  for (const root of roots) {
+    if (code === root || new RegExp(`^${root}[-_/.]`).test(code)) return root;
+  }
+  return null;
+}
+
+function typeTemplate(type: InvoiceVoucherType): string {
+  return String(type.entry_template ?? type.entryTemplate ?? '').trim().toLowerCase();
+}
+
+function typeParentId(type: InvoiceVoucherType): string | null {
+  const value = type.parent_id ?? type.parentId;
+  return value == null ? null : String(value);
+}
+
+/** Formats a Date using the device's local calendar, never UTC conversion. */
+export function localCalendarDate(date: Date = new Date()): string {
+  if (!Number.isFinite(date.getTime())) throw new RangeError('A valid date is required.');
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** Strictly validates a real YYYY-MM-DD calendar date. */
+export function isCalendarDate(value: string): boolean {
+  const match = DATE_PATTERN.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+  const candidate = new Date(0);
+  candidate.setHours(0, 0, 0, 0);
+  candidate.setFullYear(year, month - 1, day);
+  return candidate.getFullYear() === year
+    && candidate.getMonth() === month - 1
+    && candidate.getDate() === day;
+}
+
+/** Parses plain decimal input and rejects blanks, grouping separators and non-finite values. */
+export function parseFiniteDecimal(value: DecimalInput | null | undefined): number | null {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null;
+    return Object.is(value, -0) ? 0 : value;
+  }
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim();
+  if (!normalized || !DECIMAL_PATTERN.test(normalized)) return null;
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) return null;
+  return Object.is(parsed, -0) ? 0 : parsed;
+}
+
+/** Rounds monetary values to two decimals, with half values rounded away from zero. */
+export function roundToTwoDecimals(value: number): number {
+  if (!Number.isFinite(value)) throw new RangeError('A finite value is required.');
+  const absolute = Math.abs(value);
+  const rounded = Math.round((absolute + Number.EPSILON) * 100) / 100;
+  const result = Math.sign(value) * rounded;
+  return Object.is(result, -0) ? 0 : result;
+}
+
+function tryRound(value: number): number | null {
+  if (!Number.isFinite(value)) return null;
+  const rounded = roundToTwoDecimals(value);
+  return Number.isFinite(rounded) ? rounded : null;
+}
+
+function sumMoney(values: readonly number[]): number | null {
+  return tryRound(values.reduce((sum, value) => sum + value, 0));
+}
+
+export function classifyInvoiceVoucherType(
+  type: InvoiceVoucherType | null | undefined,
+  allTypes: readonly InvoiceVoucherType[] = [],
+): InvoiceVoucherTypeClassification {
+  if (!type) return { isInvoice: false, family: null, rootCode: null, partyKind: null };
+
+  const byId = new Map<string, InvoiceVoucherType>();
+  for (const candidate of allTypes) {
+    if (candidate.id != null) byId.set(String(candidate.id), candidate);
+  }
+
+  let current: InvoiceVoucherType | null | undefined = type;
+  let invoiceTemplateSeen = false;
+  const visited = new Set<InvoiceVoucherType>();
+
+  for (let depth = 0; current && depth < 20 && !visited.has(current); depth += 1) {
+    visited.add(current);
+    invoiceTemplateSeen ||= typeTemplate(current) === 'invoice';
+
+    const root = familyRootFromCode(current.code)
+      ?? familyRootFromCode(current.parent_code ?? current.parentCode);
+    if (root) {
+      const definition = FAMILY_BY_ROOT[root];
+      return {
+        isInvoice: true,
+        family: definition.family,
+        rootCode: root,
+        partyKind: definition.partyKind,
+      };
+    }
+
+    current = current.parent ?? (typeParentId(current) ? byId.get(typeParentId(current)!) : null);
+  }
+
+  return {
+    isInvoice: invoiceTemplateSeen,
+    family: null,
+    rootCode: null,
+    partyKind: null,
+  };
+}
+
+export function isInvoiceVoucherType(
+  type: InvoiceVoucherType | null | undefined,
+  allTypes: readonly InvoiceVoucherType[] = [],
+): boolean {
+  return classifyInvoiceVoucherType(type, allTypes).isInvoice;
+}
+
+export function invoicePartyKindForVoucherType(
+  type: InvoiceVoucherType | null | undefined,
+  allTypes: readonly InvoiceVoucherType[] = [],
+): InvoicePartyKind | null {
+  return classifyInvoiceVoucherType(type, allTypes).partyKind;
+}
+
+export function filterInvoiceVoucherTypes(
+  types: readonly InvoiceVoucherType[],
+): InvoiceVoucherType[] {
+  return types.filter((type) => isInvoiceVoucherType(type, types));
+}
+
+export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalculation {
+  const issues: InvoiceDraftIssue[] = [];
+  const quantity = parseFiniteDecimal(line.quantity);
+  const parsedRate = parseFiniteDecimal(line.rate);
+  const parsedDiscount = parseFiniteDecimal(line.discount);
+  const parsedVatRate = parseFiniteDecimal(line.vatRate);
+  const rate = parsedRate === null ? null : tryRound(parsedRate);
+  const discount = parsedDiscount === null ? null : tryRound(parsedDiscount);
+  const vatRate = parsedVatRate === null ? null : tryRound(parsedVatRate);
+
+  if (!line.productSyncUuid.trim()) {
+    issues.push(issue('product_required', 'productSyncUuid', 'Choose a product or service.'));
+  }
+  if (quantity === null) issues.push(issue('quantity_invalid', 'quantity', 'Enter a valid quantity.'));
+  else if (quantity <= 0) issues.push(issue('quantity_non_positive', 'quantity', 'Quantity must be greater than zero.'));
+  if (parsedRate === null) issues.push(issue('rate_invalid', 'rate', 'Enter a valid rate.'));
+  else if (rate === null) issues.push(issue('rate_out_of_range', 'rate', 'Rate is too large.'));
+  else if (rate < 0) issues.push(issue('rate_negative', 'rate', 'Rate cannot be negative.'));
+  if (parsedDiscount === null) issues.push(issue('discount_invalid', 'discount', 'Enter a valid discount.'));
+  else if (discount === null) {
+    issues.push(issue('discount_out_of_range', 'discount', 'Discount is too large.'));
+  }
+  else if (discount < 0) issues.push(issue('discount_negative', 'discount', 'Discount cannot be negative.'));
+  if (parsedVatRate === null) issues.push(issue('vat_rate_invalid', 'vatRate', 'Enter a valid VAT rate.'));
+  else if (vatRate === null) issues.push(issue('vat_rate_out_of_range', 'vatRate', 'VAT rate is too large.'));
+  else if (vatRate < 0 || vatRate > 100) {
+    issues.push(issue('vat_rate_out_of_range', 'vatRate', 'VAT rate must be between 0 and 100.'));
+  }
+
+  let grossAmount: number | null = null;
+  if (quantity !== null && quantity > 0 && rate !== null && rate >= 0) {
+    grossAmount = tryRound(quantity * rate);
+    if (grossAmount === null) {
+      issues.push(issue('line_amount_out_of_range', 'rate', 'This line amount is too large.'));
+    }
+  }
+
+  if (grossAmount !== null && discount !== null && discount >= 0 && discount > grossAmount) {
+    issues.push(issue(
+      'discount_exceeds_gross',
+      'discount',
+      'Discount cannot be greater than the line amount.',
+    ));
+  }
+
+  const canCalculate = grossAmount !== null
+    && discount !== null
+    && discount >= 0
+    && discount <= grossAmount
+    && vatRate !== null
+    && vatRate >= 0
+    && vatRate <= 100;
+  const taxableAmount = canCalculate && grossAmount !== null && discount !== null
+    ? tryRound(grossAmount - discount)
+    : null;
+  const vatAmount = taxableAmount === null || vatRate === null
+    ? null
+    : tryRound(taxableAmount * vatRate / 100);
+  const totalAmount = taxableAmount === null || vatAmount === null
+    ? null
+    : tryRound(taxableAmount + vatAmount);
+
+  if (canCalculate && (taxableAmount === null || vatAmount === null || totalAmount === null)) {
+    issues.push(issue('line_total_out_of_range', 'rate', 'This line total is too large.'));
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+    quantity,
+    rate,
+    discount,
+    vatRate,
+    grossAmount,
+    taxableAmount,
+    vatAmount,
+    totalAmount,
+  };
+}
+
+export function calculateInvoiceTotals(
+  lines: readonly InvoiceLineDraft[],
+  adjustments: readonly InvoiceLedgerAdjustmentDraft[] = [],
+): InvoiceTotalsCalculation {
+  const calculatedLines = lines.map(calculateInvoiceLine);
+  const issues = calculatedLines.flatMap((line, index) => line.issues.map((entry) => ({
+    ...entry,
+    path: `lines.${index}.${entry.path}`,
+  })));
+
+  const adjustmentAmounts: number[] = [];
+  adjustments.forEach((adjustment, index) => {
+    const accountId = ledgerAccountId(adjustment.ledgerAccountId);
+    const amount = parseFiniteDecimal(adjustment.amount);
+    if (accountId === null) {
+      issues.push(issue(
+        'ledger_account_required',
+        `additionalLedgerAdjustments.${index}.ledgerAccountId`,
+        'Choose a valid ledger account.',
+      ));
+    }
+    if (amount === null) {
+      issues.push(issue(
+        'adjustment_amount_invalid',
+        `additionalLedgerAdjustments.${index}.amount`,
+        'Enter a valid adjustment amount.',
+      ));
+    } else {
+      const rounded = tryRound(amount);
+      if (rounded === null) {
+        issues.push(issue(
+          'adjustment_amount_out_of_range',
+          `additionalLedgerAdjustments.${index}.amount`,
+          'This adjustment amount is too large.',
+        ));
+      } else {
+        adjustmentAmounts.push(rounded);
+      }
+    }
+  });
+
+  const grossValues = calculatedLines.map((line) => line.grossAmount);
+  const discountValues = calculatedLines.map((line) => line.discount);
+  const taxableValues = calculatedLines.map((line) => line.taxableAmount);
+  const vatValues = calculatedLines.map((line) => line.vatAmount);
+
+  const subtotal = grossValues.every((value): value is number => value !== null)
+    ? sumMoney(grossValues)
+    : null;
+  const discountTotal = discountValues.every((value): value is number => value !== null)
+    ? sumMoney(discountValues)
+    : null;
+  const netSubtotal = taxableValues.every((value): value is number => value !== null)
+    ? sumMoney(taxableValues)
+    : null;
+  const vatTotal = vatValues.every((value): value is number => value !== null)
+    ? sumMoney(vatValues)
+    : null;
+  const adjustmentsTotal = adjustmentAmounts.length === adjustments.length
+    ? sumMoney(adjustmentAmounts)
+    : null;
+  const grandTotal = netSubtotal === null || vatTotal === null || adjustmentsTotal === null
+    ? null
+    : tryRound(netSubtotal + vatTotal + adjustmentsTotal);
+
+  if (grandTotal !== null && grandTotal < 0) {
+    issues.push(issue('total_negative', 'additionalLedgerAdjustments', 'Invoice total cannot be negative.'));
+  }
+  if (
+    calculatedLines.every((line) => line.valid)
+    && adjustmentsTotal !== null
+    && (subtotal === null || discountTotal === null || netSubtotal === null || vatTotal === null || grandTotal === null)
+  ) {
+    issues.push(issue('invoice_total_out_of_range', 'lines', 'Invoice total is too large.'));
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+    lines: calculatedLines,
+    subtotal,
+    discountTotal,
+    netSubtotal,
+    vatTotal,
+    adjustmentsTotal,
+    grandTotal,
+  };
+}
+
+export function validateInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftValidation {
+  const issues: InvoiceDraftIssue[] = [];
+  const classification = classifyInvoiceVoucherType(input.voucherType, input.voucherTypes);
+  const totals = calculateInvoiceTotals(input.lines, input.additionalLedgerAdjustments);
+
+  if (!input.voucherType) {
+    issues.push(issue('voucher_type_required', 'voucherType', 'Choose an invoice type.'));
+  } else {
+    if (!classification.isInvoice) {
+      issues.push(issue('voucher_type_not_invoice', 'voucherType', 'Choose a valid invoice type.'));
+    } else if (!classification.partyKind) {
+      issues.push(issue(
+        'voucher_type_party_unknown',
+        'voucherType',
+        'This invoice type is not linked to a customer or vendor family.',
+      ));
+    }
+    if (voucherTypeId(input.voucherType) === null) {
+      issues.push(issue('voucher_type_id_required', 'voucherType', 'Invoice type is missing its server ID.'));
+    }
+    if (!normalizedVoucherCode(input.voucherType.code)) {
+      issues.push(issue('voucher_type_code_required', 'voucherType', 'Invoice type is missing its code.'));
+    }
+  }
+
+  if (!isCalendarDate(input.invoiceDate)) {
+    issues.push(issue('invoice_date_invalid', 'invoiceDate', 'Enter a valid invoice date.'));
+  }
+  if (input.dueDate) {
+    if (!isCalendarDate(input.dueDate)) {
+      issues.push(issue('due_date_invalid', 'dueDate', 'Enter a valid due date.'));
+    } else if (isCalendarDate(input.invoiceDate) && input.dueDate < input.invoiceDate) {
+      issues.push(issue('due_date_before_invoice', 'dueDate', 'Due date cannot be before the invoice date.'));
+    }
+  }
+  if (!input.partySyncUuid.trim()) {
+    issues.push(issue('party_required', 'partySyncUuid', 'Choose a customer or vendor.'));
+  }
+  if (input.lines.length === 0) {
+    issues.push(issue('lines_required', 'lines', 'Add at least one product or service.'));
+  } else if (!totals.lines.some((line) => line.valid)) {
+    issues.push(issue('no_valid_lines', 'lines', 'Add at least one valid invoice line.'));
+  }
+  if (!input.provisionalNumber.trim()) {
+    issues.push(issue('provisional_number_required', 'provisionalNumber', 'A provisional number is required.'));
+  }
+  if (input.status !== 'draft' && input.status !== 'posted') {
+    issues.push(issue('status_invalid', 'status', 'Invoice status must be draft or posted.'));
+  }
+
+  issues.push(...totals.issues);
+  return {
+    valid: issues.length === 0,
+    issues,
+    totals,
+    voucherType: classification,
+  };
+}
+
+export function buildInvoiceSyncPayload(input: InvoiceDraftInput): InvoicePayloadBuildResult {
+  const validation = validateInvoiceDraft(input);
+  if (!validation.valid || !input.voucherType || !validation.voucherType.partyKind) {
+    return { ok: false, issues: validation.issues, totals: validation.totals };
+  }
+
+  const typeId = voucherTypeId(input.voucherType);
+  const typeCode = normalizedVoucherCode(input.voucherType.code);
+  const vatAmount = validation.totals.vatTotal;
+  if (typeId === null || !typeCode || vatAmount === null) {
+    return {
+      ok: false,
+      issues: [issue('payload_not_buildable', 'voucherType', 'Invoice payload could not be built.')],
+      totals: validation.totals,
+    };
+  }
+
+  const items = input.lines.map((line, index): InvoiceSyncLinePayload => {
+    const calculated = validation.totals.lines[index];
+    return {
+      product_sync_uuid: line.productSyncUuid.trim(),
+      description: line.description.trim() || line.name.trim(),
+      quantity: calculated.quantity!,
+      rate: roundToTwoDecimals(calculated.rate!),
+      discount: roundToTwoDecimals(calculated.discount!),
+      vat_rate: roundToTwoDecimals(calculated.vatRate!),
+    };
+  });
+  const additionalLedgerAccounts = (input.additionalLedgerAdjustments ?? []).map(
+    (adjustment): InvoiceSyncLedgerAdjustmentPayload => ({
+      ledger_account_id: ledgerAccountId(adjustment.ledgerAccountId)!,
+      amount: roundToTwoDecimals(parseFiniteDecimal(adjustment.amount)!),
+      narration: optionalText(adjustment.narration),
+    }),
+  );
+
+  const base: InvoiceSyncPayloadBase = {
+    voucher_type_id: typeId,
+    voucher_type_code: typeCode,
+    voucher_date: input.invoiceDate,
+    due_date: optionalText(input.dueDate),
+    reference_number: optionalText(input.referenceNumber),
+    narration: optionalText(input.narration),
+    terms_label: optionalText(input.termsLabel),
+    terms_and_conditions: optionalText(input.termsAndConditions),
+    notes_label: optionalText(input.notesLabel),
+    notes: optionalText(input.notes),
+    items,
+    additional_ledger_accounts: additionalLedgerAccounts,
+    vat_enabled: validation.totals.lines.some((line) => (line.vatRate ?? 0) > 0),
+    vat_amount: vatAmount,
+    vat_applies_to: 'items_only',
+    status: input.status,
+    client_voucher_number: input.provisionalNumber.trim(),
+  };
+
+  const payload: InvoiceSyncPayload = validation.voucherType.partyKind === 'customer'
+    ? { ...base, customer_sync_uuid: input.partySyncUuid.trim() }
+    : { ...base, vendor_sync_uuid: input.partySyncUuid.trim() };
+
+  return { ok: true, payload, totals: validation.totals };
+}

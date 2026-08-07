@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type PressableProps } from 'react-native';
 
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 type Props = PressableProps & {
   label: string;
@@ -9,6 +10,7 @@ type Props = PressableProps & {
 };
 
 export function Button({ label, loading, variant = 'primary', disabled, style, ...props }: Props) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const secondary = variant === 'secondary';
   return (
     <Pressable
@@ -32,7 +34,7 @@ export function Button({ label, loading, variant = 'primary', disabled, style, .
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   base: {
     minHeight: 54,
     borderRadius: radius.md,

@@ -10,9 +10,11 @@ import { listConflicts, listOutbox, retryFailedOutbox, type ConflictItem, type O
 import { sessionScopeKey } from '@/database/scope';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function SyncCentreScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
   const { status, sync, lastSyncedAt } = useSyncStore();
   const scopeKey = session ? sessionScopeKey(session) : null;
@@ -28,4 +30,4 @@ export function SyncCentreScreen() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, marginTop: 8, borderRadius: radius.md, backgroundColor: colors.secondarySoft }, warning: { backgroundColor: colors.warningSoft }, copy: { flex: 1 }, statusTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, statusText: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, section: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 22, marginBottom: 9 }, row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 14, marginBottom: 8, borderRadius: radius.md, backgroundColor: colors.surface }, rowTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' }, rowMeta: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, error: { color: colors.danger, fontSize: 11, marginTop: 4 }, empty: { color: colors.inkMuted, fontSize: 12, padding: 14, backgroundColor: colors.surface, borderRadius: radius.md } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, marginTop: 8, borderRadius: radius.md, backgroundColor: colors.secondarySoft }, warning: { backgroundColor: colors.warningSoft }, copy: { flex: 1 }, statusTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, statusText: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, section: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 22, marginBottom: 9 }, row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 14, marginBottom: 8, borderRadius: radius.md, backgroundColor: colors.surface }, rowTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' }, rowMeta: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, error: { color: colors.danger, fontSize: 11, marginTop: 4 }, empty: { color: colors.inkMuted, fontSize: 12, padding: 14, backgroundColor: colors.surface, borderRadius: radius.md } });

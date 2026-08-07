@@ -143,6 +143,20 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     );
     INSERT OR IGNORE INTO schema_migrations (version, applied_at)
       VALUES (2, datetime('now'));
+
+    CREATE TABLE IF NOT EXISTS invoice_drafts (
+      scope_key TEXT NOT NULL,
+      draft_uuid TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      search_text TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (scope_key, draft_uuid)
+    );
+    CREATE INDEX IF NOT EXISTS invoice_drafts_scope_updated
+      ON invoice_drafts (scope_key, updated_at DESC);
+    INSERT OR IGNORE INTO schema_migrations (version, applied_at)
+      VALUES (3, datetime('now'));
   `);
 }
 

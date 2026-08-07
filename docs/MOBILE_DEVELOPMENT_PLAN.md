@@ -55,7 +55,7 @@ The codebase already has more than a demo foundation:
 - Global login that resolves the account's single company.
 - Device registration, bootstrap, pull, push, outbox idempotency, server versions, and persisted conflicts.
 - Background sync scaffolding and an EAS-linked Android preview build.
-- A working four-area shell: Home, Sales, Money, and More.
+- A working four-area shell: Dashboard, Accounting, CRM, and More.
 - Strict TypeScript, Expo Router typed routes, React Query, Zustand, React Hook Form, and Zod.
 - Passing TypeScript, lint, Jest, Expo Doctor, and Android bundle checks at the foundation milestone.
 
@@ -132,9 +132,9 @@ Role names do not grant access by themselves. The backend's tenant membership, s
 
 Keep four stable bottom tabs so the layout does not jump when a tenant disables a module:
 
-1. **Home** — dashboard, alerts, recent activity, favourites, quick actions.
-2. **Sales** — customers, quotations, invoices, POS, and e-commerce orders when enabled.
-3. **Money** — cash/bank overview, receivables/payables, accounting shortcuts, and reports.
+1. **Dashboard** — alerts, recent activity, favourites, and quick actions.
+2. **Accounting** — cash/bank overview, receivables/payables, accounting shortcuts, and reports.
+3. **CRM** — customers, quotations, invoices, POS, and e-commerce orders when enabled.
 4. **More** — inventory, vendors, procurement, projects, payroll, admin, audit, settings, support, and help.
 
 A thumb-reachable **Create** action can open only the actions the current user may perform. Users may pin frequently used module shortcuts to Home, but tab positions stay stable.
@@ -265,7 +265,7 @@ This is meaningful mobile parity for daily operations. The remaining matrix driv
 3. Every offline mutation gets a client UUID and unique `client_mutation_id` before it is committed locally.
 4. The domain record and outbox entry are saved in one SQLite transaction.
 5. The server owns canonical document numbers, posting, ledger effects, stock effects, balances, tax finalisation, and protected fields.
-6. Money uses decimal strings or integer minor units with explicit currency precision; never JavaScript floating point for business calculations.
+6. Monetary amounts use decimal strings or integer minor units with explicit currency precision; never JavaScript floating point for business calculations.
 7. The app uses server-provided tax, discount, rounding, timezone, and financial-year rules backed by shared fixtures.
 8. Pull must never silently overwrite a record with a pending local edit.
 9. Deletes use tombstones and version checks; hard deletes cannot simply disappear from the feed.
@@ -543,7 +543,7 @@ Backend:
 - [ ] Complete all P0 security gates.
 - [ ] Complete composite cursor, tombstone, stale-delete, strict-field, and batch-limit fixes.
 - [ ] Publish versioned bootstrap and error contracts.
-- [ ] Create shared money/tax/discount/rounding/timezone fixtures.
+- [ ] Create shared amount/tax/discount/rounding/timezone fixtures.
 - [ ] Add API contract and negative authorization tests.
 
 Mobile/platform:
@@ -580,7 +580,7 @@ Mobile/platform:
 
 **Goal:** build the local data layer used by sales, inventory, POS, procurement, and accounting.
 
-- [ ] Capability-driven Home/Sales/Money/More navigation.
+- [ ] Capability-driven Dashboard/Accounting/CRM/More navigation.
 - [ ] Company, currency, timezone, financial year, tax, and rounding cache.
 - [ ] Customers and vendors: list, local search, filters, detail, create/edit, validation, sync state.
 - [ ] Products/services: list, local search, barcode field, price, tax/category/unit, images as deferred queue, stock snapshot.
@@ -704,7 +704,7 @@ Every new offline mutation repeats the Phase 0 classification and contract proce
 
 | Layer | Required coverage |
 | --- | --- |
-| Domain unit | Money, tax, rounding, dates/timezones, statuses, permissions, validation, conflict policies |
+| Domain unit | Amounts, tax, rounding, dates/timezones, statuses, permissions, validation, conflict policies |
 | Repository | Mapping, queries, indexes, transactions, local writes, outbox atomicity, deletes |
 | Database migration | Fresh install and upgrade from every released schema; interruption/retry safety |
 | Laravel/API contract | Request/response schemas, auth, module/permission negatives, idempotency, business errors |
@@ -759,7 +759,7 @@ A feature is done only when:
 - Loading, empty, validation, permission, offline, pending, failed, conflict, and success states are designed.
 - Backend permissions/modules/subscription are enforced and negatively tested.
 - Local schema, migration, repository, sync policy, and cleanup are implemented when applicable.
-- Money/time/currency rules match shared server fixtures.
+- Amount/time/currency rules match shared server fixtures.
 - Unit, contract, component, E2E, and relevant native tests pass.
 - Accessibility and performance budgets pass on representative devices.
 - Telemetry is useful and redacts financial data, credentials, tokens, and unnecessary PII.

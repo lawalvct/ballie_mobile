@@ -10,9 +10,11 @@ import { AppHeader } from '@/components/ui/AppHeader';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { useAuthStore } from '@/stores/auth-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function AttendanceQrScannerScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
   const [permission, requestPermission] = useCameraPermissions();
   const [locked, setLocked] = useState(false);
@@ -34,7 +36,7 @@ export function AttendanceQrScannerScreen() {
   return <View style={styles.root}><CameraView style={StyleSheet.absoluteFill} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={locked ? undefined : ({ data }) => void scan(data)} /><View style={styles.overlay}><AppHeader back title="Attendance QR" subtitle="Point the camera at today&apos;s code" /><View style={styles.frame}><View style={styles.corner} /></View><Text style={styles.guide}>{locked ? 'Checking securely…' : 'Keep the QR code inside the frame'}</Text></View></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.black }, overlay: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 80, backgroundColor: 'rgba(7, 10, 20, 0.38)' }, frame: { alignSelf: 'center', width: 250, height: 250, borderWidth: 2, borderColor: colors.white, borderRadius: radius.lg }, corner: { width: 52, height: 52, borderTopWidth: 7, borderLeftWidth: 7, borderColor: colors.primary, borderTopLeftRadius: radius.md }, guide: { alignSelf: 'center', color: colors.white, fontSize: 13, fontWeight: '800', paddingHorizontal: 18, paddingVertical: 11, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.55)' },
   permission: { alignItems: 'center', gap: 12, padding: 22, marginTop: 18, borderRadius: radius.lg, backgroundColor: colors.surface }, permissionTitle: { color: colors.ink, fontSize: 18, fontWeight: '900' }, permissionText: { color: colors.inkMuted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginBottom: 8 },
 });

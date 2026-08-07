@@ -3,13 +3,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,10 +20,13 @@ import {
 import { Button } from '@/components/ui/Button';
 import { loginSchema, type LoginForm } from '@/features/auth/schema';
 import { useAuthStore } from '@/stores/auth-store';
-import { colors, radius, shadow } from '@/theme/tokens';
+import { type ThemeColors, radius, shadow } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function LoginScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const [showPassword, setShowPassword] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
   const { signIn, error, clearError } = useAuthStore();
   const {
     control,
@@ -42,12 +46,19 @@ export function LoginScreen() {
     <LinearGradient colors={['#3E2588', '#6D3BF5', '#8A5CF6']} style={styles.background}>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scrollContent}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.hero}>
           <View style={styles.logo}>
-            <Image source={require('../../../assets/images/splash-icon.png')} contentFit="contain" style={styles.logoImage} />
+            <Image source={require('../../../assets/images/icon.png')} contentFit="contain" style={styles.logoImage} />
           </View>
           <Text style={styles.brand}>Ballie</Text>
           <Text style={styles.tagline}>Your business, beautifully organised.</Text>
@@ -92,6 +103,7 @@ export function LoginScreen() {
                   secureTextEntry={!showPassword}
                   onBlur={onBlur}
                   onChangeText={onChange}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
                   value={value}
                   placeholder="Enter your password"
                   placeholderTextColor="#9AA1B3"
@@ -121,15 +133,17 @@ export function LoginScreen() {
             </Link>
           </Text>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   background: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
   hero: { alignItems: 'center', paddingTop: 78, paddingBottom: 34 },
   logo: {
     width: 58,
@@ -144,7 +158,7 @@ const styles = StyleSheet.create({
   brand: { color: colors.white, fontSize: 30, fontWeight: '800' },
   tagline: { color: '#E8DFFF', fontSize: 14, marginTop: 5 },
   card: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: colors.surface,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
@@ -170,7 +184,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    backgroundColor: '#FBFBFD',
+    backgroundColor: colors.surface,
   },
   inputError: { borderColor: colors.danger },
   input: { flex: 1, color: colors.ink, fontSize: 16, paddingVertical: 14 },

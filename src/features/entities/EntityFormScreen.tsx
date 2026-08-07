@@ -13,9 +13,11 @@ import { sessionScopeKey } from '@/database/scope';
 import { entityConfigs, isEntityKind, type EntityKind } from '@/features/entities/entity-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function EntityFormScreen() {
+  const { styles } = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ kind: string; syncUuid?: string }>();
   const kind: EntityKind = isEntityKind(params.kind ?? '') ? params.kind as EntityKind : 'customers';
   const config = entityConfigs[kind];
@@ -97,8 +99,8 @@ export function EntityFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   content: { paddingBottom: 48 }, card: { marginVertical: 12, padding: 18, borderRadius: radius.lg, backgroundColor: colors.surface },
   notice: { marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.warningSoft },
-  noticeText: { color: '#835000', fontSize: 12, lineHeight: 18 }, statement: { padding: 16, marginTop: 14, borderRadius: radius.lg, backgroundColor: colors.surface }, statementTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, statementText: { color: colors.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 4 }, statementDates: { flexDirection: 'row', gap: 10, marginTop: 12 }, dateField: { minWidth: 0 },
+  noticeText: { color: colors.warningInk, fontSize: 12, lineHeight: 18 }, statement: { padding: 16, marginTop: 14, borderRadius: radius.lg, backgroundColor: colors.surface }, statementTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, statementText: { color: colors.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 4 }, statementDates: { flexDirection: 'row', gap: 10, marginTop: 12 }, dateField: { minWidth: 0 },
 });

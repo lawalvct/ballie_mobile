@@ -1,0 +1,36 @@
+import {
+  absoluteSourcePath,
+  createAiScreenContext,
+  resolveDevScreen,
+} from './screen-registry';
+
+describe('development screen registry', () => {
+  it('resolves a tab screen to its route and implementation files', () => {
+    const screen = resolveDevScreen('(tabs)/accounting', '/accounting');
+
+    expect(screen.name).toBe('Accounting');
+    expect(screen.routeFile).toBe('src/app/(tabs)/accounting.tsx');
+    expect(screen.screen).toEqual({
+      name: 'AccountingScreen',
+      file: 'src/features/accounting/AccountingScreen.tsx',
+    });
+  });
+
+  it('uses the current dynamic route value in the display name', () => {
+    expect(resolveDevScreen('documents/[kind]', '/documents/sales-invoices').name)
+      .toBe('Sales Invoices');
+    expect(resolveDevScreen('reports/[key]', '/reports/profit-and-loss').name)
+      .toBe('Profit And Loss report');
+  });
+
+  it('creates paste-ready context with absolute Windows file paths', () => {
+    const screen = resolveDevScreen('entities/[kind]/edit', '/entities/customers/edit');
+    const context = createAiScreenContext(screen, '/entities/customers/edit', { kind: 'customers' });
+
+    expect(context).toContain('Main component: EntityFormScreen');
+    expect(context).toContain('C:\\laragon\\www\\ballie_mobile\\src\\features\\entities\\EntityFormScreen.tsx');
+    expect(context).toContain('- kind: customers');
+    expect(context).toContain('Requested change:');
+    expect(absoluteSourcePath('src/app/index.tsx')).toBe('C:\\laragon\\www\\ballie_mobile\\src\\app\\index.tsx');
+  });
+});

@@ -9,9 +9,11 @@ import { Screen } from '@/components/ui/Screen';
 import { loadMeta, saveMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { useAuthStore } from '@/stores/auth-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function ReportsScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
   const scopeKey = session ? sessionScopeKey(session) : null;
   const [manifest, setManifest] = useState<ReportsManifest | null>(null);
@@ -33,4 +35,4 @@ export function ReportsScreen() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ refresh: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, row: { minHeight: 78, marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface }, icon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, copy: { flex: 1 }, title: { color: colors.ink, fontSize: 14, fontWeight: '800' }, meta: { color: colors.inkMuted, fontSize: 11, marginTop: 4, textTransform: 'capitalize' }, empty: { alignItems: 'center', marginTop: 80 }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' }, emptyText: { color: colors.inkMuted, fontSize: 12, marginTop: 6 } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ refresh: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, row: { minHeight: 78, marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface }, icon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, copy: { flex: 1 }, title: { color: colors.ink, fontSize: 14, fontWeight: '800' }, meta: { color: colors.inkMuted, fontSize: 11, marginTop: 4, textTransform: 'capitalize' }, empty: { alignItems: 'center', marginTop: 80 }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' }, emptyText: { color: colors.inkMuted, fontSize: 12, marginTop: 6 } });

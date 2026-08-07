@@ -11,9 +11,11 @@ import { sessionScopeKey } from '@/database/scope';
 import { entityConfigs, entityName, isEntityKind, type EntityKind } from '@/features/entities/entity-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius, shadow } from '@/theme/tokens';
+import { type ThemeColors, radius, shadow } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function EntityListScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { kind: rawKind } = useLocalSearchParams<{ kind: string }>();
   const kind: EntityKind = isEntityKind(rawKind ?? '') ? rawKind as EntityKind : 'customers';
   const config = entityConfigs[kind];
@@ -80,7 +82,7 @@ export function EntityListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   add: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, marginVertical: 10, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15 },

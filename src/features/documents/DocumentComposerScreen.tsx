@@ -16,11 +16,13 @@ import { documentConfigs, isDocumentKind, lineTotal, type DocumentKind, type Dra
 import { entityName } from '@/features/entities/entity-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius, shadow } from '@/theme/tokens';
+import { type ThemeColors, radius, shadow } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 function dateOnly(date: Date): string { return date.toISOString().slice(0, 10); }
 
 export function DocumentComposerScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ kind: string; syncUuid?: string }>();
   const kind: DocumentKind = isDocumentKind(params.kind ?? '') ? params.kind as DocumentKind : 'invoices';
   const config = documentConfigs[kind];
@@ -163,8 +165,8 @@ export function DocumentComposerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { paddingBottom: 50 }, section: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 20, marginBottom: 10 }, notice: { padding: 12, marginTop: 8, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: '#835000', fontSize: 12, lineHeight: 18 },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  content: { paddingBottom: 50 }, section: { color: colors.ink, fontSize: 16, fontWeight: '800', marginTop: 20, marginBottom: 10 }, notice: { padding: 12, marginTop: 8, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: colors.warningInk, fontSize: 12, lineHeight: 18 },
   flex: { flex: 1 }, selected: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: '#BDEDDC', backgroundColor: colors.secondarySoft }, selectedIcon: { width: 35, height: 35, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }, itemTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, itemMeta: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, change: { color: colors.primary, fontSize: 12, fontWeight: '800' },
   choices: { gap: 10, paddingBottom: 4 }, choice: { width: 150, minHeight: 58, padding: 12, gap: 8, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', ...shadow.card }, productChoice: { width: 190, minHeight: 64, padding: 12, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center' }, choiceText: { color: colors.ink, fontSize: 12, fontWeight: '700', maxWidth: 135 }, hint: { color: colors.inkMuted, fontSize: 12, paddingVertical: 10 },
   card: { padding: 16, paddingBottom: 2, borderRadius: radius.lg, backgroundColor: colors.surface }, line: { padding: 15, marginBottom: 10, borderRadius: radius.md, backgroundColor: colors.surface, ...shadow.card }, lineHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, lineTitle: { flex: 1, color: colors.ink, fontSize: 14, fontWeight: '800' }, lineFields: { flexDirection: 'row', gap: 8, marginTop: 10 }, smallInput: { minWidth: 0 }, lineTotal: { color: colors.primary, fontWeight: '800', textAlign: 'right', marginTop: -8 },

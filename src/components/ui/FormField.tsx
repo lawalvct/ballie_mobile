@@ -1,10 +1,12 @@
 import { StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 type Props = TextInputProps & { label: string; error?: string };
 
 export function FormField({ label, error, multiline, style, ...props }: Props) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
@@ -20,7 +22,7 @@ export function FormField({ label, error, multiline, style, ...props }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { marginBottom: 16 },
   label: { color: colors.ink, fontSize: 13, fontWeight: '700', marginBottom: 7 },
   input: { minHeight: 52, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, fontSize: 16 },

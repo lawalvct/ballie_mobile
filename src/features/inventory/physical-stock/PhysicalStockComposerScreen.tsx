@@ -13,11 +13,13 @@ import { sessionScopeKey } from '@/database/scope';
 import { entityName } from '@/features/entities/entity-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 type CountLine = { productSyncUuid: string; name: string; observedBookQuantity: number; physicalQuantity: string; remarks: string };
 
 export function PhysicalStockComposerScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { syncUuid } = useLocalSearchParams<{ syncUuid?: string }>();
   const auth = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
@@ -83,4 +85,4 @@ export function PhysicalStockComposerScreen() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ notice: { padding: 12, marginVertical: 8, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: '#835000', fontSize: 12, lineHeight: 18 }, card: { marginTop: 12, padding: 16, paddingBottom: 2, borderRadius: radius.lg, backgroundColor: colors.surface }, section: { color: colors.ink, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 9 }, chips: { flexDirection: 'row', gap: 8, paddingBottom: 4 }, chip: { paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface }, chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, chipText: { color: colors.ink, fontSize: 12, fontWeight: '700' }, line: { padding: 15, paddingBottom: 2, marginBottom: 10, borderRadius: radius.md, backgroundColor: colors.surface }, lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }, lineCopy: { flex: 1 }, lineTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, book: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, products: { gap: 8, paddingBottom: 5 }, product: { width: 190, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 11, borderRadius: radius.md, backgroundColor: colors.surface }, productCopy: { flex: 1 }, productText: { color: colors.ink, fontSize: 12, fontWeight: '700' }, productStock: { color: colors.inkMuted, fontSize: 10, marginTop: 3 }, button: { marginTop: 20 } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ notice: { padding: 12, marginVertical: 8, borderRadius: radius.md, backgroundColor: colors.warningSoft }, noticeText: { color: colors.warningInk, fontSize: 12, lineHeight: 18 }, card: { marginTop: 12, padding: 16, paddingBottom: 2, borderRadius: radius.lg, backgroundColor: colors.surface }, section: { color: colors.ink, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 9 }, chips: { flexDirection: 'row', gap: 8, paddingBottom: 4 }, chip: { paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface }, chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, chipText: { color: colors.ink, fontSize: 12, fontWeight: '700' }, line: { padding: 15, paddingBottom: 2, marginBottom: 10, borderRadius: radius.md, backgroundColor: colors.surface }, lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }, lineCopy: { flex: 1 }, lineTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' }, book: { color: colors.inkMuted, fontSize: 11, marginTop: 3 }, products: { gap: 8, paddingBottom: 5 }, product: { width: 190, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 11, borderRadius: radius.md, backgroundColor: colors.surface }, productCopy: { flex: 1 }, productText: { color: colors.ink, fontSize: 12, fontWeight: '700' }, productStock: { color: colors.inkMuted, fontSize: 10, marginTop: 3 }, button: { marginTop: 20 } });

@@ -10,9 +10,11 @@ import { listRecords, type LocalRecord } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
-import { colors, radius } from '@/theme/tokens';
+import { type ThemeColors, radius } from '@/theme/tokens';
+import { useThemedStyles } from '@/theme/use-theme';
 
 export function PhysicalStockScreen() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
   const scopeKey = session ? sessionScopeKey(session) : null;
@@ -29,4 +31,4 @@ export function PhysicalStockScreen() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ add: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, list: { gap: 9, paddingTop: 10, paddingBottom: 40 }, emptyList: { flexGrow: 1, justifyContent: 'center', paddingBottom: 70 }, row: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface }, icon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }, copy: { flex: 1, gap: 3 }, title: { color: colors.ink, fontSize: 14, fontWeight: '800' }, meta: { color: colors.inkMuted, fontSize: 11 }, empty: { alignItems: 'center', paddingHorizontal: 30 }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' }, emptyText: { color: colors.inkMuted, textAlign: 'center', fontSize: 12, lineHeight: 18, marginTop: 6 } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ add: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, list: { gap: 9, paddingTop: 10, paddingBottom: 40 }, emptyList: { flexGrow: 1, justifyContent: 'center', paddingBottom: 70 }, row: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface }, icon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }, copy: { flex: 1, gap: 3 }, title: { color: colors.ink, fontSize: 14, fontWeight: '800' }, meta: { color: colors.inkMuted, fontSize: 11 }, empty: { alignItems: 'center', paddingHorizontal: 30 }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' }, emptyText: { color: colors.inkMuted, textAlign: 'center', fontSize: 12, lineHeight: 18, marginTop: 6 } });
