@@ -44,3 +44,13 @@ example
 
 # local EAS/build artifacts
 /builds/
+
+# Local copies of public Play signing certificates
+/certificates/
+
+# Scratch space. Build outputs and stray patch files were landing here and
+# showing up as untracked, which risked a 100MB+ .aab being committed by a
+# broad `git add`.
+/tmp/
+*.aab
+*.patch

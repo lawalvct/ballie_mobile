@@ -25,6 +25,24 @@
       },
       "predictiveBackGestureEnabled": true,
       "package": "com.ballietechnology.ballie",
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.ballietechnology.ballie",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "ballie.co",
+              "path": "/download"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "permissions": [
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"

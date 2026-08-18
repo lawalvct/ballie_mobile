@@ -59,6 +59,7 @@ import {
   type InvoiceDraftInput,
   type InvoiceLedgerAdjustmentDraft,
   type InvoiceLineDraft,
+  type InvoicePartyKind,
   type InvoiceVoucherType,
 } from '@/features/documents/invoice-draft';
 import {
@@ -100,7 +101,11 @@ type StoredComposerDraft = Record<string, unknown> & {
   termsAndConditions: string;
   notes: string;
   provisionalNumber: string;
+  partyKind: InvoicePartyKind | null;
   partyName: string;
+  partyEmail: string;
+  partyPhone: string;
+  partyAddress: string;
   voucherTypeName: string;
   lines: InvoiceLineDraft[];
   adjustments: AdjustmentDraft[];
@@ -215,6 +220,7 @@ export function InvoiceComposerScreen() {
   const [saving, setSaving] = useState(false);
   const [refreshingReferences, setRefreshingReferences] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [preparingPreview, setPreparingPreview] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [paymentDate, setPaymentDate] = useState(localCalendarDate());
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -417,6 +423,26 @@ export function InvoiceComposerScreen() {
   const selectedPartyName = selectedParty
     ? entityName(partyKind === 'vendor' ? 'vendors' : 'customers', selectedParty.data)
     : String(record?.data.party_name ?? '');
+  const selectedPartyEmail = String(
+    selectedParty?.data.email ?? record?.data.party_email ?? '',
+  );
+  const selectedPartyPhone = String(
+    selectedParty?.data.phone
+      ?? selectedParty?.data.mobile
+      ?? record?.data.party_phone
+      ?? '',
+  );
+  const selectedPartyAddress = selectedParty
+    ? String(selectedParty.data.full_address ?? selectedParty.data.address ?? '').trim()
+      || [
+        selectedParty.data.address_line1,
+        selectedParty.data.address_line2,
+        selectedParty.data.city,
+        selectedParty.data.state,
+        selectedParty.data.postal_code,
+        selectedParty.data.country,
+      ].filter(Boolean).join(', ')
+    : String(record?.data.party_address ?? '');
   const canEdit = canPushInvoices && !recordMissing && record?.syncStatus !== 'synced';
   const totals = useMemo(() => calculateInvoiceTotals(lines, adjustments), [adjustments, lines]);
 
@@ -430,11 +456,15 @@ export function InvoiceComposerScreen() {
     termsAndConditions,
     notes,
     provisionalNumber: clientNumber,
+    partyKind,
     partyName: selectedPartyName,
+    partyEmail: selectedPartyEmail,
+    partyPhone: selectedPartyPhone,
+    partyAddress: selectedPartyAddress,
     voucherTypeName: String(selectedVoucherTypeRow?.data.name ?? selectedVoucherTypeRow?.data.code ?? 'Invoice'),
     lines,
     adjustments,
-  }), [adjustments, clientNumber, dueDate, invoiceDate, lines, narration, notes, partySyncUuid, referenceNumber, selectedPartyName, selectedVoucherTypeRow?.data.code, selectedVoucherTypeRow?.data.name, termsAndConditions, voucherTypeId]);
+  }), [adjustments, clientNumber, dueDate, invoiceDate, lines, narration, notes, partyKind, partySyncUuid, referenceNumber, selectedPartyAddress, selectedPartyEmail, selectedPartyName, selectedPartyPhone, selectedVoucherTypeRow?.data.code, selectedVoucherTypeRow?.data.name, termsAndConditions, voucherTypeId]);
 
   useEffect(() => {
     if (!scopeKey || loading || saving || record || recordMissing || !canPushInvoices || !draftTouched) return;
@@ -628,6 +658,9 @@ export function InvoiceComposerScreen() {
       voucher_type_name: String(selectedVoucherTypeRow?.data.name ?? selectedVoucherTypeRow?.data.code ?? 'Invoice'),
       party_type: partyKind,
       party_name: selectedPartyName,
+      party_email: selectedPartyEmail,
+      party_phone: selectedPartyPhone,
+      party_address: selectedPartyAddress,
       subtotal_amount: built.totals.subtotal,
       discount_amount: built.totals.discountTotal,
       total_amount: built.totals.grandTotal,
@@ -715,6 +748,47 @@ export function InvoiceComposerScreen() {
       Alert.alert('Could not share invoice', getApiErrorMessage(error));
     } finally {
       setExporting(false);
+    }
+  };
+
+  const openOfflinePreview = async () => {
+    if (!scopeKey || preparingPreview) return;
+    if (record && draftTouched) {
+      Alert.alert(
+        'Save changes before preview',
+        'The A4 preview uses the invoice stored on this device. Save your current changes first so the preview cannot show an older version.',
+      );
+      return;
+    }
+    setPreparingPreview(true);
+    try {
+      if (record) {
+        router.push({
+          pathname: '/documents/[kind]/preview',
+          params: { kind: 'invoices', syncUuid: record.syncUuid },
+        });
+        return;
+      }
+
+      const saved = await saveInvoiceDraft({
+        scopeKey,
+        draftUuid: workingDraftUuid,
+        payload: storedDraft,
+        searchText: [selectedPartyName, referenceNumber, narration, notes, ...lines.map((line) => line.name)].join(' '),
+      });
+      setWorkingDraftUuid(saved.draftUuid);
+      setAutosaveState('saved');
+      router.push({
+        pathname: '/documents/[kind]/preview',
+        params: { kind: 'invoices', draftUuid: saved.draftUuid },
+      });
+    } catch (error) {
+      Alert.alert(
+        'Preview unavailable',
+        error instanceof Error ? error.message : 'The local invoice preview could not be prepared.',
+      );
+    } finally {
+      setPreparingPreview(false);
     }
   };
 
@@ -861,6 +935,7 @@ export function InvoiceComposerScreen() {
         {formIssue ? <Text accessibilityRole="alert" style={styles.formError}>{formIssue}</Text> : null}
         {canEdit ? <View style={styles.saveArea}><View style={styles.saveRow}><Button label="Save draft" variant={canPostInvoices ? 'secondary' : 'primary'} loading={saving} onPress={() => void submit('draft')} style={styles.saveButton} />{canPostInvoices ? <Button label="Save & post" loading={saving} onPress={() => void submit('posted')} style={styles.saveButton} /> : null}</View>{canPostInvoices ? <Pressable disabled={saving} onPress={() => void submit('posted', true)} style={styles.postNew}><Plus size={16} color={colors.primary} /><Text style={styles.postNewText}>Save, post & create another</Text></Pressable> : null}<Text style={styles.saveHelp}>{canPostInvoices ? 'If you are offline, posting stays pending until the server validates the invoice.' : 'Your role can save drafts; posting requires the invoice post permission.'}</Text></View> : null}
 
+        {record || draftTouched || params.draftUuid ? <Button label="Preview & print A4 offline" variant="secondary" loading={preparingPreview} onPress={() => void openOfflinePreview()} style={styles.secondaryButton} /> : null}
         {record?.syncStatus === 'synced' ? <Button label="Share official invoice PDF" variant="secondary" loading={exporting} onPress={() => void shareInvoicePdf()} style={styles.secondaryButton} /> : null}
 
         {canRecordPayment ? <View style={styles.paymentCard}><Text style={styles.paymentTitle}>Record payment</Text><Text style={styles.paymentHelp}>Online only. The server creates the official receipt or payment voucher.</Text><FormField label="Payment date" value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" /><FormField label="Amount" value={paymentAmount} onChangeText={setPaymentAmount} keyboardType="decimal-pad" /><Text style={styles.fieldLabel}>Cash or bank account</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.paymentAccounts}>{paymentAccounts.map((account) => <Pressable key={account.syncUuid} onPress={() => setPaymentAccountId(account.syncUuid)} style={[styles.paymentAccount, paymentAccountId === account.syncUuid && styles.paymentAccountSelected]}><Text numberOfLines={1} style={styles.paymentAccountText}>{String(account.data.name ?? account.data.code ?? 'Account')}</Text></Pressable>)}</ScrollView><FormField label="Reference (optional)" value={paymentReference} onChangeText={setPaymentReference} /><FormField label="Notes (optional)" value={paymentNotes} onChangeText={setPaymentNotes} multiline /><Button label="Record payment online" loading={recordingPayment} onPress={() => void submitPayment()} /></View> : null}

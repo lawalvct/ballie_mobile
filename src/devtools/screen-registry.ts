@@ -130,6 +130,18 @@ const definitions: ScreenDefinition[] = [
     ],
   },
   {
+    routeKey: 'documents/[kind]/preview',
+    name: (pathname) => `${humanizeRouteValue(pathPart(pathname, 1))} preview`,
+    routeFile: 'src/app/documents/[kind]/preview.tsx',
+    screen: component('InvoicePreviewScreen', 'src/features/documents/InvoicePreviewScreen.tsx'),
+    components: [
+      ui.screen,
+      ui.header,
+      component('Offline invoice document', 'src/features/documents/invoice-offline-document.ts'),
+      component('Offline invoice PDF', 'src/features/documents/offline-invoice-pdf.ts'),
+    ],
+  },
+  {
     routeKey: 'entities/[kind]',
     name: (pathname) => humanizeRouteValue(pathPart(pathname)),
     routeFile: 'src/app/entities/[kind]/index.tsx',

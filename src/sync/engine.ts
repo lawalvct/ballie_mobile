@@ -1,8 +1,10 @@
 import NetInfo from '@react-native-community/netinfo';
 
+import { env } from '@/config/env';
 import { getDatabase } from '@/database';
 import { saveMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
+import { cacheCompanyLogoForOffline } from '@/storage/company-logo-cache';
 import { getCachedSession } from '@/storage/session-vault';
 import { mergePulledRecord, mergePushAcknowledgement, pushError, searchTextFor } from '@/sync/reconciliation';
 import { getBootstrap, getCompanyLogoUrl, getDeviceUuid, pullTable, pushMutations, registerDevice } from '@/sync/service';
@@ -43,9 +45,9 @@ async function performSync(): Promise<BootstrapData | null> {
   // dedicated branding payload as a compatibility fallback for tenant owners.
   const companyLogoUrl = await getCompanyLogoUrl(tenantSlug).catch((error: unknown) => {
     if (__DEV__) console.warn('[Company logo] branding refresh failed during sync', error);
-    return null;
+    return undefined;
   });
-  if (companyLogoUrl) bootstrap.tenant.logo_url = companyLogoUrl;
+  if (companyLogoUrl !== undefined) bootstrap.tenant.logo_url = companyLogoUrl;
   if (__DEV__) console.log('[Company logo] sync source', {
     bootstrapLogoUrl: bootstrap.tenant.logo_url ?? null,
     brandingLogoUrl: companyLogoUrl,
@@ -54,6 +56,11 @@ async function performSync(): Promise<BootstrapData | null> {
     throw new Error('This Ballie Mobile version is no longer compatible with the server. Please update the app before syncing.');
   }
   await saveMeta(scopeKey, 'bootstrap', bootstrap);
+  await cacheCompanyLogoForOffline({
+    scopeKey,
+    logoUri: bootstrap.tenant.logo_url,
+    apiUrl: env.apiUrl,
+  }).catch(() => null);
   await pushOutbox(scopeKey, tenantSlug, deviceUuid);
 
   for (const table of bootstrap.sync.pullable_tables) {
