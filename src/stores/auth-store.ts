@@ -44,7 +44,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
   signOut: async () => {
     const session = useAuthStore.getState().session;
-    if (session) await authApi.logout(session.tenant.slug).catch(() => undefined);
+    // Revoking the token server-side is best effort: signing out of the device
+    // must never depend on a reachable API, so it is not awaited here.
+    if (session) void authApi.logout(session.tenant.slug, { token: session.token, tokenType: session.tokenType }).catch(() => undefined);
     await unregisterBackgroundSync().catch(() => undefined);
     await clearSession();
     useSyncStore.getState().reset();
