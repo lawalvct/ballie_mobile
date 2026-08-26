@@ -11,6 +11,7 @@ import {
   validateInvoiceDraft,
   type InvoiceDraftInput,
   type InvoiceLineDraft,
+  type InvoiceTaxRate,
   type InvoiceVoucherType,
 } from '@/features/documents/invoice-draft';
 
@@ -37,6 +38,16 @@ const validLine: InvoiceLineDraft = {
   vatRate: '7.5',
 };
 
+const standardVat: InvoiceTaxRate = {
+  id: 7,
+  code: 'VAT-STD',
+  name: 'VAT 7.5%',
+  rate: 7.5,
+  treatment: 'standard',
+  applies_to: 'both',
+  is_default: true,
+};
+
 function validDraft(overrides: Partial<InvoiceDraftInput> = {}): InvoiceDraftInput {
   return {
     voucherType: salesChild,
@@ -52,6 +63,9 @@ function validDraft(overrides: Partial<InvoiceDraftInput> = {}): InvoiceDraftInp
     notes: 'Thank you.',
     lines: [validLine],
     additionalLedgerAdjustments: [],
+    vatEnabled: true,
+    taxRate: standardVat,
+    vatAppliesTo: 'items_only',
     status: 'draft',
     provisionalNumber: 'MOB-INV-001',
     ...overrides,
@@ -95,7 +109,7 @@ describe('invoice draft dates and decimals', () => {
 });
 
 describe('invoice calculations', () => {
-  it('calculates a rounded line subtotal, discount, VAT and total', () => {
+  it('keeps each line at quantity multiplied by rate like the web invoice', () => {
     const result = calculateInvoiceLine({
       ...validLine,
       quantity: '2.5',
@@ -107,16 +121,16 @@ describe('invoice calculations', () => {
       valid: true,
       quantity: 2.5,
       rate: 10,
-      discount: 2.5,
-      vatRate: 7.5,
+      discount: 0,
+      vatRate: 0,
       grossAmount: 25,
-      taxableAmount: 22.5,
-      vatAmount: 1.69,
-      totalAmount: 24.19,
+      taxableAmount: 25,
+      vatAmount: 0,
+      totalAmount: 25,
     });
   });
 
-  it('flags an excessive discount and refuses to invent a zero total', () => {
+  it('does not treat legacy line discount fields as web invoice discounts', () => {
     const result = calculateInvoiceLine({
       ...validLine,
       quantity: '1',
@@ -124,13 +138,13 @@ describe('invoice calculations', () => {
       discount: '100.01',
     });
 
-    expect(result.valid).toBe(false);
-    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'discount_exceeds_gross' }));
+    expect(result.valid).toBe(true);
+    expect(result.issues).toEqual([]);
     expect(result.grossAmount).toBe(100);
-    expect(result.discount).toBe(100.01);
-    expect(result.taxableAmount).toBeNull();
-    expect(result.vatAmount).toBeNull();
-    expect(result.totalAmount).toBeNull();
+    expect(result.discount).toBe(0);
+    expect(result.taxableAmount).toBe(100);
+    expect(result.vatAmount).toBe(0);
+    expect(result.totalAmount).toBe(100);
   });
 
   it('aggregates line totals, VAT and positive or negative ledger adjustments', () => {
@@ -149,16 +163,33 @@ describe('invoice calculations', () => {
     ], [
       { ledgerAccountId: 51, amount: '5', narration: 'Delivery charge' },
       { ledgerAccountId: '52', amount: '-2', narration: 'Courtesy adjustment' },
-    ]);
+    ], { enabled: true, taxRate: standardVat, appliesTo: 'items_and_charges' });
 
     expect(result).toMatchObject({
       valid: true,
       subtotal: 250,
-      discountTotal: 10,
-      netSubtotal: 240,
-      vatTotal: 14.25,
+      discountTotal: 0,
+      netSubtotal: 250,
+      vatBase: 253,
+      vatTotal: 18.98,
       adjustmentsTotal: 3,
-      grandTotal: 257.25,
+      grandTotal: 271.98,
+    });
+  });
+
+  it('keeps zero-rated and exempt tax treatments at zero VAT', () => {
+    const result = calculateInvoiceTotals([validLine], [], {
+      enabled: true,
+      appliesTo: 'items_only',
+      taxRate: { ...standardVat, treatment: 'exempt' },
+    });
+
+    expect(result).toMatchObject({
+      valid: true,
+      subtotal: 200,
+      vatBase: 200,
+      vatTotal: 0,
+      grandTotal: 200,
     });
   });
 });
@@ -251,11 +282,12 @@ describe('invoice draft validation and payload', () => {
     if (!result.ok) throw new Error('Expected a valid invoice payload');
     expect(result.totals).toMatchObject({
       subtotal: 200.02,
-      discountTotal: 10.01,
-      netSubtotal: 190.01,
-      vatTotal: 14.25,
+      discountTotal: 0,
+      netSubtotal: 200.02,
+      vatBase: 200.02,
+      vatTotal: 15,
       adjustmentsTotal: -4.26,
-      grandTotal: 200,
+      grandTotal: 210.76,
     });
     expect(result.payload).toEqual({
       voucher_type_id: 11,
@@ -273,8 +305,8 @@ describe('invoice draft validation and payload', () => {
         description: 'Large packaging carton',
         quantity: 2,
         rate: 100.01,
-        discount: 10.01,
-        vat_rate: 7.5,
+        discount: 0,
+        vat_rate: 0,
       }],
       additional_ledger_accounts: [{
         ledger_account_id: 51,
@@ -282,8 +314,9 @@ describe('invoice draft validation and payload', () => {
         narration: 'Rounding adjustment',
       }],
       vat_enabled: true,
-      vat_amount: 14.25,
+      vat_amount: 15,
       vat_applies_to: 'items_only',
+      tax_rate_id: 7,
       status: 'draft',
       client_voucher_number: 'MOB-INV-001',
       customer_sync_uuid: '2e92e394-4cec-481a-b448-5c5a576dc166',
@@ -310,14 +343,14 @@ describe('invoice draft validation and payload', () => {
   it('returns structured issues instead of emitting an invalid payload', () => {
     const result = buildInvoiceSyncPayload(validDraft({
       dueDate: '2026-08-01',
-      lines: [{ ...validLine, discount: '999' }],
+      lines: [{ ...validLine, rate: '-1' }],
     }));
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('Expected invoice validation to fail');
     expect(result.issues.map((entry) => entry.code)).toEqual(expect.arrayContaining([
       'due_date_before_invoice',
-      'discount_exceeds_gross',
+      'rate_negative',
       'no_valid_lines',
     ]));
     expect(result.totals.grandTotal).toBeNull();

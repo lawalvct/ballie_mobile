@@ -4,7 +4,9 @@ import {
   parseFiniteDecimal,
   type InvoiceLedgerAdjustmentDraft,
   type InvoiceLineDraft,
+  type InvoiceTaxRate,
   type InvoiceTotalsCalculation,
+  type InvoiceVatAppliesTo,
 } from '@/features/documents/invoice-draft';
 
 type UnknownRecord = Record<string, unknown>;
@@ -37,6 +39,9 @@ export type InvoiceOfflineDraftPayload = UnknownRecord & {
   status?: 'draft' | 'posted';
   lines?: readonly InvoiceLineDraft[];
   adjustments?: readonly InvoiceOfflineDraftAdjustment[];
+  vatEnabled?: boolean;
+  vatAppliesTo?: InvoiceVatAppliesTo;
+  taxRate?: InvoiceTaxRate | null;
 };
 
 export type InvoiceOfflineRecord = Pick<
@@ -108,7 +113,7 @@ export type InvoiceOfflineDocument = {
 };
 
 const SAFE_INLINE_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/]+={0,2}$/i;
-const AUTOMATIC_VAT_NARRATION = /^VAT\s*@/i;
+const AUTOMATIC_VAT_NARRATION = /^VAT(?:\s*@|\b)/i;
 
 function asObject(value: unknown): UnknownRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -319,6 +324,9 @@ function completeSnapshotTotals(
     discountTotal,
     netSubtotal,
     vatTotal,
+    vatBase: null,
+    vatRate: null,
+    vatTreatment: null,
     adjustmentsTotal,
     grandTotal,
   };
@@ -409,6 +417,7 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
   const metadata = invoiceMetadata(data);
   const custom = customFields(metadata);
   const legacyParty = mobileParty(metadata);
+  const taxSnapshot = asObject(metadata.tax);
   const snapshot = invoiceSnapshot(data);
   const snapshotParty = asObject(snapshot?.party);
   const snapshotVoucherType = asObject(snapshot?.voucher_type);
@@ -447,6 +456,15 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
     data.total_amount,
   );
   const authoritativeParty = snapshot !== null;
+  const taxRate = taxSnapshot || data.tax_rate_id != null
+    ? {
+        id: (taxSnapshot?.tax_rate_id ?? data.tax_rate_id ?? 0) as string | number,
+        code: firstText(taxSnapshot?.code),
+        name: firstText(taxSnapshot?.name, data.tax_rate_name),
+        rate: (taxSnapshot?.rate ?? data.tax_rate ?? 0) as string | number,
+        treatment: firstText(taxSnapshot?.treatment, data.tax_treatment, 'standard'),
+      } satisfies InvoiceTaxRate
+    : null;
 
   return {
     syncStatus: record.syncStatus,
@@ -504,6 +522,11 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
     notes: authoritativeParty ? firstText(snapshot?.notes) : firstText(data.notes, custom.notes),
     lines: rawLines.map(normalizeLine),
     adjustments,
+    vatEnabled: Boolean(data.vat_enabled ?? taxSnapshot),
+    vatAppliesTo: (data.vat_applies_to ?? taxSnapshot?.vat_applies_to) === 'items_and_charges'
+      ? 'items_and_charges' as const
+      : 'items_only' as const,
+    taxRate,
     snapshotTotals,
     authoritativeTotal,
     updatedAt: firstText(record.updatedAt, data.updated_at),
@@ -539,6 +562,11 @@ function normalizedDraftSource(draft: InvoiceOfflineDraftPayload, updatedAt?: st
     notes: firstText(draft.notes),
     lines,
     adjustments,
+    vatEnabled: draft.vatEnabled === true,
+    vatAppliesTo: draft.vatAppliesTo === 'items_and_charges'
+      ? 'items_and_charges' as const
+      : 'items_only' as const,
+    taxRate: draft.taxRate ?? null,
     snapshotTotals: null,
     authoritativeTotal: null,
     updatedAt: firstText(updatedAt),
@@ -558,7 +586,11 @@ export function buildOfflineInvoiceDocument(
     source.kind === 'record'
       ? normalizedRecordSource(source.record)
       : normalizedDraftSource(source.draft, source.updatedAt);
-  const recomputedTotals = calculateInvoiceTotals(normalized.lines, normalized.adjustments);
+  const recomputedTotals = calculateInvoiceTotals(normalized.lines, normalized.adjustments, {
+    enabled: normalized.vatEnabled,
+    appliesTo: normalized.vatAppliesTo,
+    taxRate: normalized.taxRate,
+  });
   const selectedSnapshotTotals =
     source.kind === 'record' &&
     normalized.syncStatus === 'synced' &&
@@ -710,8 +742,6 @@ export function renderOfflineInvoiceHtml(document: InvoiceOfflineDocument): stri
         <td><strong>${escapeInvoiceHtml(line.name)}</strong>${line.description && line.description !== line.name ? `<small>${escapeInvoiceHtml(line.description)}</small>` : ''}</td>
         <td class="numeric">${formatDecimal(line.quantity, 4)}</td>
         <td class="numeric">${money(document, line.rate)}</td>
-        <td class="numeric">${money(document, line.discount)}</td>
-        <td class="numeric">${line.vatRate === null ? '-' : `${formatDecimal(line.vatRate)}%`}</td>
         <td class="numeric total-cell">${money(document, line.total)}</td>
       </tr>`,
     )
@@ -804,13 +834,12 @@ export function renderOfflineInvoiceHtml(document: InvoiceOfflineDocument): stri
           ${metaItem('Sync status', document.syncStatus)}
       </div></td>
     </tr></tbody></table>
-    ${document.lines.length ? `<table class="lines"><tbody><tr class="line-head"><td>#</td><td>Item</td><td class="numeric">Qty</td><td class="numeric">Rate</td><td class="numeric">Discount</td><td class="numeric">VAT</td><td class="numeric">Amount</td></tr>${lineRows}</tbody></table>` : '<div class="empty-lines">No invoice lines are stored on this device.</div>'}
-    ${document.adjustments.length ? `<section class="adjustments"><table class="adjustments-table"><tbody><tr class="adjustment-title"><td colspan="2">Charges and adjustments</td></tr>${adjustmentRows}</tbody></table></section>` : ''}
+    ${document.lines.length ? `<table class="lines"><tbody><tr class="line-head"><td>#</td><td>Item</td><td class="numeric">Qty</td><td class="numeric">Rate</td><td class="numeric">Amount</td></tr>${lineRows}</tbody></table>` : '<div class="empty-lines">No invoice lines are stored on this device.</div>'}
+    ${document.adjustments.length ? `<section class="adjustments"><table class="adjustments-table"><tbody><tr class="adjustment-title"><td colspan="2">Additional charges / discounts</td></tr>${adjustmentRows}</tbody></table></section>` : ''}
     <div class="summary-wrap"><table class="summary-table" role="presentation"><tbody>
-      <tr><td class="summary-label">Subtotal</td><td class="summary-value">${money(document, document.totals.subtotal)}</td></tr>
-      <tr><td class="summary-label">Line discounts</td><td class="summary-value">-${money(document, document.totals.discountTotal)}</td></tr>
-      <tr><td class="summary-label">VAT</td><td class="summary-value">${money(document, document.totals.vatTotal)}</td></tr>
+      <tr><td class="summary-label">Items total</td><td class="summary-value">${money(document, document.totals.subtotal)}</td></tr>
       <tr><td class="summary-label">Charges / discounts</td><td class="summary-value">${money(document, document.totals.adjustmentsTotal)}</td></tr>
+      <tr><td class="summary-label">VAT</td><td class="summary-value">${money(document, document.totals.vatTotal)}</td></tr>
       <tr class="summary-total"><td class="summary-label">Invoice total</td><td class="summary-value">${money(document, document.totals.grandTotal)}</td></tr>
     </tbody></table></div>
     <div class="copy-sections">

@@ -21,6 +21,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -60,6 +61,8 @@ import {
   type InvoiceLedgerAdjustmentDraft,
   type InvoiceLineDraft,
   type InvoicePartyKind,
+  type InvoiceTaxRate,
+  type InvoiceVatAppliesTo,
   type InvoiceVoucherType,
 } from '@/features/documents/invoice-draft';
 import {
@@ -76,6 +79,7 @@ import {
 import {
   loadInvoiceReferenceCatalog,
   resetInvoiceReferencePullState,
+  resetInvoiceTaxRatePullState,
   type InvoiceReferenceCatalog,
 } from '@/features/documents/invoice-reference-catalog';
 import { entityName } from '@/features/entities/entity-config';
@@ -109,6 +113,10 @@ type StoredComposerDraft = Record<string, unknown> & {
   voucherTypeName: string;
   lines: InvoiceLineDraft[];
   adjustments: AdjustmentDraft[];
+  vatEnabled: boolean;
+  vatAppliesTo: InvoiceVatAppliesTo;
+  taxRateId: string;
+  taxRate: InvoiceTaxRate | null;
 };
 
 type QuickParty = { firstName: string; companyName: string; email: string; phone: string };
@@ -127,6 +135,22 @@ function provisionalNumber(): string {
 
 function recordType(record: LocalRecord): InvoiceVoucherType {
   return record.data as InvoiceVoucherType;
+}
+
+function recordTaxRate(record: LocalRecord): InvoiceTaxRate {
+  return record.data as InvoiceTaxRate;
+}
+
+function taxRateIsEffective(rate: InvoiceTaxRate, date: string): boolean {
+  const from = String(rate.effective_from ?? '').slice(0, 10);
+  const to = String(rate.effective_to ?? '').slice(0, 10);
+  return (!from || from <= date) && (!to || to >= date);
+}
+
+function taxRateAppliesToParty(rate: InvoiceTaxRate, partyKind: InvoicePartyKind | null): boolean {
+  if (!partyKind) return false;
+  const direction = partyKind === 'vendor' ? 'purchases' : 'sales';
+  return rate.applies_to === 'both' || rate.applies_to === direction;
 }
 
 function selectableInvoiceVoucherTypes(rows: LocalRecord[]): LocalRecord[] {
@@ -192,6 +216,7 @@ export function InvoiceComposerScreen() {
   const [vendors, setVendors] = useState<LocalRecord[]>([]);
   const [products, setProducts] = useState<LocalRecord[]>([]);
   const [ledgerAccounts, setLedgerAccounts] = useState<LocalRecord[]>([]);
+  const [taxRates, setTaxRates] = useState<LocalRecord[]>([]);
 
   const [workingDraftUuid, setWorkingDraftUuid] = useState(
     params.draftUuid ?? Crypto.randomUUID(),
@@ -208,6 +233,10 @@ export function InvoiceComposerScreen() {
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<InvoiceLineDraft[]>([]);
   const [adjustments, setAdjustments] = useState<AdjustmentDraft[]>([]);
+  const [vatEnabled, setVatEnabled] = useState(false);
+  const [vatAppliesTo, setVatAppliesTo] = useState<InvoiceVatAppliesTo>('items_only');
+  const [taxRateId, setTaxRateId] = useState('');
+  const [fallbackTaxRate, setFallbackTaxRate] = useState<InvoiceTaxRate | null>(null);
   const [clientNumber, setClientNumber] = useState(provisionalNumber);
   const [issues, setIssues] = useState<InvoiceDraftIssue[]>([]);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -240,6 +269,7 @@ export function InvoiceComposerScreen() {
     setVendors(catalog.vendors);
     setProducts(catalog.products);
     setLedgerAccounts(catalog.ledgerAccounts);
+    setTaxRates(catalog.taxRates);
     setVoucherTypeId((current) => current || preferredVoucherTypeId(
       catalog.voucherTypes,
       params.voucherTypeCode,
@@ -257,12 +287,13 @@ export function InvoiceComposerScreen() {
     if (!scopeKey) return;
     let active = true;
     void (async () => {
-      const [typeRows, customerRows, vendorRows, productRows, accountRows, found, draft, outbox] = await Promise.all([
+      const [typeRows, customerRows, vendorRows, productRows, accountRows, taxRateRows, found, draft, outbox] = await Promise.all([
         listRecords(scopeKey, 'voucher_types', '', 500),
         listRecords(scopeKey, 'customers', '', 5000),
         listRecords(scopeKey, 'vendors', '', 5000),
         listRecords(scopeKey, 'products', '', 5000),
         listRecords(scopeKey, 'ledger_accounts', '', 3000),
+        listRecords(scopeKey, 'tax_rates', '', 500),
         params.syncUuid ? getRecord(scopeKey, 'vouchers', params.syncUuid) : Promise.resolve(null),
         !params.syncUuid && params.draftUuid
           ? getInvoiceDraft<StoredComposerDraft>(scopeKey, params.draftUuid)
@@ -275,6 +306,7 @@ export function InvoiceComposerScreen() {
       setVendors(vendorRows);
       setProducts(productRows);
       setLedgerAccounts(accountRows.filter((item) => item.data.is_active !== false));
+      setTaxRates(taxRateRows.filter((item) => item.data.is_active !== false));
       setRecord(found);
       setRecordMissing(Boolean(params.syncUuid && !found));
       setSyncError(outbox.find((item) => item.table === 'vouchers' && item.syncUuid === params.syncUuid)?.error ?? null);
@@ -292,6 +324,7 @@ export function InvoiceComposerScreen() {
         const metadata = asObject(data.meta_data);
         const customFields = asObject(metadata?.invoice_custom_fields);
         const mobileParty = asObject(metadata?.mobile_party);
+        const taxSnapshot = asObject(metadata?.tax);
         const rawItems = Array.isArray(data.items)
           ? data.items as Record<string, unknown>[]
           : Array.isArray(metadata?.inventory_items)
@@ -339,6 +372,14 @@ export function InvoiceComposerScreen() {
         setNotes(String(data.notes ?? customFields?.notes ?? ''));
         setLines(hydratedLines);
         setAdjustments(hydratedAdjustments);
+        setVatEnabled(Boolean(data.vat_enabled ?? taxSnapshot));
+        setVatAppliesTo(
+          (data.vat_applies_to ?? taxSnapshot?.vat_applies_to) === 'items_and_charges'
+            ? 'items_and_charges'
+            : 'items_only',
+        );
+        setTaxRateId(String(data.tax_rate_id ?? taxSnapshot?.tax_rate_id ?? ''));
+        if (taxSnapshot) setFallbackTaxRate(taxSnapshot as InvoiceTaxRate);
         setClientNumber(String(data.client_voucher_number ?? data.voucher_number ?? provisionalNumber()));
         setPaymentAmount(String(data.balance_due ?? data.total_amount ?? ''));
       } else if (draft) {
@@ -354,6 +395,10 @@ export function InvoiceComposerScreen() {
         setNotes(String(saved.notes ?? ''));
         setLines(Array.isArray(saved.lines) ? saved.lines : []);
         setAdjustments(Array.isArray(saved.adjustments) ? saved.adjustments : []);
+        setVatEnabled(saved.vatEnabled === true);
+        setVatAppliesTo(saved.vatAppliesTo === 'items_and_charges' ? 'items_and_charges' : 'items_only');
+        setTaxRateId(String(saved.taxRateId ?? saved.taxRate?.id ?? ''));
+        setFallbackTaxRate(saved.taxRate ?? null);
         setClientNumber(String(saved.provisionalNumber ?? provisionalNumber()));
         setAutosaveState('saved');
       } else {
@@ -418,6 +463,26 @@ export function InvoiceComposerScreen() {
   const selectedVoucherTypeRow = voucherTypes.find((row) => String(row.data.id ?? row.serverId ?? '') === voucherTypeId) ?? null;
   const classification = classifyInvoiceVoucherType(selectedVoucherTypeRow ? recordType(selectedVoucherTypeRow) : null, allVoucherTypeData);
   const partyKind = classification.partyKind;
+  const applicableTaxRates = useMemo(() => taxRates
+    .filter((row) => {
+      const rate = recordTaxRate(row);
+      return rate.is_active !== false
+        && taxRateAppliesToParty(rate, partyKind)
+        && taxRateIsEffective(rate, invoiceDate);
+    })
+    .sort((left, right) => Number(recordTaxRate(right).is_default) - Number(recordTaxRate(left).is_default)),
+  [invoiceDate, partyKind, taxRates]);
+  const matchedTaxRateRow = applicableTaxRates.find((row) =>
+    String(row.data.id ?? row.serverId ?? '') === taxRateId,
+  ) ?? null;
+  const preferredTaxRateRow = applicableTaxRates.find((row) => recordTaxRate(row).is_default)
+    ?? applicableTaxRates[0]
+    ?? null;
+  const selectedTaxRateRow = matchedTaxRateRow ?? (fallbackTaxRate ? null : preferredTaxRateRow);
+  const selectedTaxRate = selectedTaxRateRow
+    ? recordTaxRate(selectedTaxRateRow)
+    : fallbackTaxRate ?? (preferredTaxRateRow ? recordTaxRate(preferredTaxRateRow) : null);
+  const resolvedTaxRateId = selectedTaxRate ? String(selectedTaxRate.id) : '';
   const partyRows = partyKind === 'vendor' ? vendors : customers;
   const selectedParty = partyRows.find((item) => item.syncUuid === partySyncUuid) ?? null;
   const selectedPartyName = selectedParty
@@ -444,7 +509,47 @@ export function InvoiceComposerScreen() {
       ].filter(Boolean).join(', ')
     : String(record?.data.party_address ?? '');
   const canEdit = canPushInvoices && !recordMissing && record?.syncStatus !== 'synced';
-  const totals = useMemo(() => calculateInvoiceTotals(lines, adjustments), [adjustments, lines]);
+  const totals = useMemo(() => calculateInvoiceTotals(lines, adjustments, {
+    enabled: vatEnabled,
+    taxRate: selectedTaxRate,
+    appliesTo: vatAppliesTo,
+  }), [adjustments, lines, selectedTaxRate, vatAppliesTo, vatEnabled]);
+
+  const recoverTaxRateCatalog = async () => {
+    if (!scopeKey || refreshingReferences) return;
+    setRefreshingReferences(true);
+    try {
+      if (useSyncStore.getState().status === 'syncing') await sync();
+      await resetInvoiceTaxRatePullState(scopeKey);
+      await sync();
+      const catalog = await loadInvoiceReferenceCatalog(scopeKey);
+      applyReferenceCatalog(catalog);
+
+      const matchingTaxRates = catalog.taxRates.filter((row) => {
+        const rate = recordTaxRate(row);
+        return rate.is_active !== false
+          && taxRateAppliesToParty(rate, partyKind)
+          && taxRateIsEffective(rate, invoiceDate);
+      });
+      if (matchingTaxRates.length === 0) {
+        const currentSync = useSyncStore.getState();
+        Alert.alert(
+          currentSync.status === 'offline' ? 'You are offline' : 'Tax codes unavailable',
+          currentSync.error
+            ?? (currentSync.status === 'offline'
+              ? 'Reconnect and tap Refresh tax codes again.'
+              : `The server returned no active tax code for this ${partyKind === 'vendor' ? 'purchase' : 'sales'} invoice on ${invoiceDate}. Configure an active tax rate on the web whose effective dates include the invoice date, then refresh again.`),
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Could not refresh tax codes',
+        error instanceof Error ? error.message : 'Please try again when you are online.',
+      );
+    } finally {
+      setRefreshingReferences(false);
+    }
+  };
 
   const storedDraft = useMemo<StoredComposerDraft>(() => ({
     voucherTypeId,
@@ -464,7 +569,11 @@ export function InvoiceComposerScreen() {
     voucherTypeName: String(selectedVoucherTypeRow?.data.name ?? selectedVoucherTypeRow?.data.code ?? 'Invoice'),
     lines,
     adjustments,
-  }), [adjustments, clientNumber, dueDate, invoiceDate, lines, narration, notes, partyKind, partySyncUuid, referenceNumber, selectedPartyAddress, selectedPartyEmail, selectedPartyName, selectedPartyPhone, selectedVoucherTypeRow?.data.code, selectedVoucherTypeRow?.data.name, termsAndConditions, voucherTypeId]);
+    vatEnabled,
+    vatAppliesTo,
+    taxRateId: resolvedTaxRateId,
+    taxRate: selectedTaxRate,
+  }), [adjustments, clientNumber, dueDate, invoiceDate, lines, narration, notes, partyKind, partySyncUuid, referenceNumber, resolvedTaxRateId, selectedPartyAddress, selectedPartyEmail, selectedPartyName, selectedPartyPhone, selectedTaxRate, selectedVoucherTypeRow?.data.code, selectedVoucherTypeRow?.data.name, termsAndConditions, vatAppliesTo, vatEnabled, voucherTypeId]);
 
   useEffect(() => {
     if (!scopeKey || loading || saving || record || recordMissing || !canPushInvoices || !draftTouched) return;
@@ -530,7 +639,7 @@ export function InvoiceComposerScreen() {
         quantity: '1',
         rate: String(rate),
         discount: '0',
-        vatRate: String(product.data.tax_rate ?? 0),
+        vatRate: '0',
       }];
     });
     setSelector(null);
@@ -611,6 +720,9 @@ export function InvoiceComposerScreen() {
     notes,
     lines,
     additionalLedgerAdjustments: adjustments,
+    vatEnabled,
+    taxRate: selectedTaxRate,
+    vatAppliesTo,
     status,
     provisionalNumber: clientNumber,
   });
@@ -625,6 +737,9 @@ export function InvoiceComposerScreen() {
     setNotes('');
     setLines([]);
     setAdjustments([]);
+    setVatEnabled(false);
+    setVatAppliesTo('items_only');
+    setFallbackTaxRate(null);
     setInvoiceDate(localCalendarDate());
     setDueDate('');
     setClientNumber(provisionalNumber());
@@ -663,6 +778,9 @@ export function InvoiceComposerScreen() {
       party_address: selectedPartyAddress,
       subtotal_amount: built.totals.subtotal,
       discount_amount: built.totals.discountTotal,
+      tax_rate_name: selectedTaxRate?.name ?? selectedTaxRate?.code ?? null,
+      tax_rate: built.totals.vatRate,
+      tax_treatment: selectedTaxRate?.treatment ?? null,
       total_amount: built.totals.grandTotal,
       items: built.payload.items.map((item, index) => ({ ...item, name: lines[index]?.name ?? item.description })),
     };
@@ -851,6 +969,11 @@ export function InvoiceComposerScreen() {
       ? 'Add product or service'
       : 'Choose adjustment account';
   const formIssue = issues[0]?.message ?? null;
+  const taxPostingLabel = partyKind === 'vendor' ? 'Input VAT' : 'Output VAT';
+  const selectedTaxName = String(selectedTaxRate?.name ?? selectedTaxRate?.code ?? 'VAT');
+  const treatmentLabel = String(selectedTaxRate?.treatment ?? '')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 
   return (
     <>
@@ -908,7 +1031,6 @@ export function InvoiceComposerScreen() {
             <View style={styles.lineHeader}><View style={styles.lineNumber}><Text style={styles.lineNumberText}>{index + 1}</Text></View><View style={styles.flex}><Text numberOfLines={1} style={styles.lineName}>{line.name}</Text><Text style={styles.lineMeta}>{calculated?.valid ? money(calculated.totalAmount) : 'Check line values'}</Text></View>{canEdit ? <Pressable accessibilityLabel={`Remove ${line.name}`} hitSlop={10} onPress={() => { setLines((current) => current.filter((_, position) => position !== index)); touch(); }}><Trash2 size={19} color={colors.danger} /></Pressable> : null}</View>
             <FormField label="Description" value={String(line.description)} onChangeText={(value) => changeLine(index, 'description', value)} editable={canEdit} />
             <View style={styles.twoColumns}><View style={styles.column}><FormField label="Quantity" value={String(line.quantity)} onChangeText={(value) => changeLine(index, 'quantity', value)} keyboardType="decimal-pad" editable={canEdit} /></View><View style={styles.column}><FormField label={`Rate (${currency})`} value={String(line.rate)} onChangeText={(value) => changeLine(index, 'rate', value)} keyboardType="decimal-pad" editable={canEdit} /></View></View>
-            <View style={styles.twoColumns}><View style={styles.column}><FormField label={`Discount (${currency})`} value={String(line.discount)} onChangeText={(value) => changeLine(index, 'discount', value)} keyboardType="decimal-pad" editable={canEdit} /></View><View style={styles.column}><FormField label="VAT rate (%)" value={String(line.vatRate)} onChangeText={(value) => changeLine(index, 'vatRate', value)} keyboardType="decimal-pad" editable={canEdit} /></View></View>
             {calculated?.issues[0] ? <Text style={styles.lineError}>{calculated.issues[0].message}</Text> : null}
           </View>;
         })}
@@ -918,6 +1040,31 @@ export function InvoiceComposerScreen() {
         <Text style={styles.sectionHint}>Use a positive amount for a charge or a negative amount for a discount.</Text>
         {adjustments.map((adjustment, index) => <View key={adjustment.key} style={styles.adjustmentCard}><View style={styles.adjustmentHeader}><Text numberOfLines={1} style={styles.adjustmentName}>{adjustment.accountName}</Text>{canEdit ? <Pressable onPress={() => { setAdjustments((current) => current.filter((item) => item.key !== adjustment.key)); touch(); }}><X size={18} color={colors.danger} /></Pressable> : null}</View><View style={styles.twoColumns}><View style={styles.column}><FormField label="Amount" value={String(adjustment.amount)} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, amount: value } : item)); touch(); }} keyboardType="numbers-and-punctuation" editable={canEdit} /></View><View style={styles.column}><FormField label="Description" value={String(adjustment.narration ?? '')} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, narration: value } : item)); touch(); }} editable={canEdit} /></View></View></View>)}
 
+        <Text style={styles.section}>VAT</Text>
+        <View style={styles.vatCard}>
+          <View style={styles.vatToggleRow}>
+            <View style={styles.flex}><Text style={styles.vatTitle}>Apply {selectedTaxName} — {taxPostingLabel}</Text><Text style={styles.vatHelp}>VAT is calculated from the configured tax code, just like the web invoice.</Text></View>
+            <Switch disabled={!canEdit || (applicableTaxRates.length === 0 && !vatEnabled)} value={vatEnabled} onValueChange={(enabled) => { setVatEnabled(enabled); touch(); }} trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.surface} />
+          </View>
+          {applicableTaxRates.length === 0 ? <View style={styles.vatEmpty}><Text style={styles.vatWarning}>No active tax code applies to this invoice type and date. Sync reference data or configure tax rates on the web.</Text>{canEdit ? <Pressable accessibilityRole="button" disabled={syncState === 'syncing' || refreshingReferences} onPress={() => void recoverTaxRateCatalog()} style={[styles.referenceRefresh, (syncState === 'syncing' || refreshingReferences) && styles.referenceRefreshDisabled]}>{syncState === 'syncing' || refreshingReferences ? <ActivityIndicator size="small" color={colors.primary} /> : <RefreshCw size={15} color={colors.primary} />}<Text style={styles.referenceRefreshText}>{syncState === 'syncing' || refreshingReferences ? 'Refreshing tax codes...' : 'Refresh tax codes'}</Text></Pressable> : null}</View> : null}
+          {vatEnabled ? <>
+            <Text style={styles.fieldLabel}>Tax code</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.taxChoices}>
+              {applicableTaxRates.map((row) => {
+                const rate = recordTaxRate(row);
+                const id = String(row.data.id ?? row.serverId ?? '');
+                const selected = id === resolvedTaxRateId;
+                return <Pressable key={row.syncUuid} disabled={!canEdit} onPress={() => { setTaxRateId(id); setFallbackTaxRate(null); touch(); }} style={[styles.taxChoice, selected && styles.taxChoiceSelected]}><Text style={[styles.taxChoiceName, selected && styles.taxChoiceNameSelected]}>{String(rate.name ?? rate.code ?? 'VAT')}</Text><Text style={styles.taxChoiceMeta}>{String(rate.treatment).replaceAll('_', ' ')} · {Number(rate.rate).toLocaleString()}%</Text></Pressable>;
+              })}
+            </ScrollView>
+            <Text style={styles.fieldLabel}>VAT applies to</Text>
+            <View style={styles.vatAppliesChoices}>
+              {([['items_only', 'Items only'], ['items_and_charges', 'Items + charges/discounts']] as const).map(([value, label]) => <Pressable key={value} disabled={!canEdit} onPress={() => { setVatAppliesTo(value); touch(); }} style={[styles.vatAppliesChoice, vatAppliesTo === value && styles.vatAppliesChoiceSelected]}><Text style={[styles.vatAppliesText, vatAppliesTo === value && styles.vatAppliesTextSelected]}>{label}</Text></Pressable>)}
+            </View>
+            {selectedTaxRate ? <Text style={styles.taxHint}>{treatmentLabel} treatment · posts to {taxPostingLabel}. Tax base: {money(totals.vatBase)} at {Number(totals.vatRate ?? 0).toLocaleString()}%.</Text> : null}
+          </> : null}
+        </View>
+
         <Text style={styles.section}>Terms & notes</Text>
         <View style={styles.card}>
           <FormField label="Terms & conditions (optional)" value={termsAndConditions} onChangeText={(value) => { setTermsAndConditions(value); touch(); }} multiline editable={canEdit} />
@@ -925,10 +1072,9 @@ export function InvoiceComposerScreen() {
         </View>
 
         <View style={styles.totalsCard}>
-          <View style={styles.totalRow}><Text style={styles.totalLabel}>Subtotal</Text><Text style={styles.totalAmount}>{money(totals.subtotal)}</Text></View>
-          <View style={styles.totalRow}><Text style={styles.totalLabel}>Line discounts</Text><Text style={styles.totalAmount}>-{money(totals.discountTotal)}</Text></View>
-          <View style={styles.totalRow}><Text style={styles.totalLabel}>VAT</Text><Text style={styles.totalAmount}>{money(totals.vatTotal)}</Text></View>
+          <View style={styles.totalRow}><Text style={styles.totalLabel}>Items total</Text><Text style={styles.totalAmount}>{money(totals.subtotal)}</Text></View>
           <View style={styles.totalRow}><Text style={styles.totalLabel}>Charges / discounts</Text><Text style={styles.totalAmount}>{money(totals.adjustmentsTotal)}</Text></View>
+          <View style={styles.totalRow}><Text style={styles.totalLabel}>VAT</Text><Text style={styles.totalAmount}>{money(totals.vatTotal)}</Text></View>
           <View style={styles.grandTotal}><Text style={styles.grandLabel}>Invoice total</Text><Text style={styles.grandAmount}>{money(totals.grandTotal)}</Text></View>
         </View>
 
@@ -979,6 +1125,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   selectCard: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, selectCardChosen: { borderColor: colors.secondary }, selectIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, selectTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' }, selectMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 4 },
   card: { padding: 15, paddingBottom: 1, borderRadius: radius.lg, backgroundColor: colors.surface }, twoColumns: { flexDirection: 'row', gap: 10 }, column: { flex: 1, minWidth: 0 }, lineCard: { padding: 15, marginBottom: 11, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card }, lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, lineNumber: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.primarySoft }, lineNumberText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, lineName: { color: colors.ink, fontSize: 13, fontWeight: '900' }, lineMeta: { color: colors.primary, fontSize: 10, fontWeight: '700', marginTop: 3 }, lineError: { color: colors.danger, fontSize: 10, marginTop: -5, marginBottom: 6 }, addEmpty: { alignItems: 'center', padding: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, borderRadius: radius.lg, backgroundColor: colors.primarySoft }, addEmptyTitle: { color: colors.primary, fontSize: 14, fontWeight: '900', marginTop: 9 }, addEmptyText: { color: colors.inkMuted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 4 },
   adjustmentCard: { padding: 14, paddingBottom: 0, marginBottom: 9, borderRadius: radius.md, backgroundColor: colors.surface }, adjustmentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, adjustmentName: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '800' }, totalsCard: { padding: 17, marginTop: 20, borderRadius: radius.lg, backgroundColor: colors.primarySoft }, totalRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 10 }, totalLabel: { color: colors.inkMuted, fontSize: 11 }, totalAmount: { color: colors.ink, fontSize: 11, fontWeight: '800' }, grandTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 13, marginTop: 3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.primary }, grandLabel: { color: colors.primary, fontSize: 14, fontWeight: '900' }, grandAmount: { color: colors.primary, fontSize: 21, fontWeight: '900' }, formError: { color: colors.danger, fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 12 },
+  vatCard: { padding: 15, borderRadius: radius.lg, backgroundColor: colors.surface }, vatToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, vatTitle: { color: colors.ink, fontSize: 13, fontWeight: '900' }, vatHelp: { color: colors.inkMuted, fontSize: 9, lineHeight: 14, marginTop: 3 }, vatEmpty: { gap: 10, marginTop: 11 }, vatWarning: { color: colors.warningInk, fontSize: 10, lineHeight: 15 }, taxChoices: { gap: 8, paddingTop: 9, paddingBottom: 15 }, taxChoice: { minWidth: 130, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.canvas }, taxChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, taxChoiceName: { color: colors.ink, fontSize: 11, fontWeight: '800' }, taxChoiceNameSelected: { color: colors.primary }, taxChoiceMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 3, textTransform: 'capitalize' }, vatAppliesChoices: { flexDirection: 'row', gap: 8, marginBottom: 11 }, vatAppliesChoice: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.canvas }, vatAppliesChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, vatAppliesText: { color: colors.inkMuted, fontSize: 9, fontWeight: '800', textAlign: 'center' }, vatAppliesTextSelected: { color: colors.primary }, taxHint: { color: colors.inkMuted, fontSize: 9, lineHeight: 14 },
   saveArea: { marginTop: 18 }, saveRow: { flexDirection: 'row', gap: 10 }, saveButton: { flex: 1 }, postNew: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, borderRadius: radius.md, backgroundColor: colors.primarySoft }, postNewText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, saveHelp: { color: colors.inkMuted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 8 }, secondaryButton: { marginTop: 12 },
   paymentCard: { padding: 16, paddingBottom: 18, marginTop: 16, borderRadius: radius.lg, backgroundColor: colors.surface }, paymentTitle: { color: colors.ink, fontSize: 16, fontWeight: '900' }, paymentHelp: { color: colors.inkMuted, fontSize: 10, lineHeight: 15, marginTop: 4, marginBottom: 14 }, fieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '700', marginBottom: 8 }, paymentAccounts: { gap: 8, paddingBottom: 14 }, paymentAccount: { maxWidth: 170, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.canvas }, paymentAccountSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, paymentAccountText: { color: colors.ink, fontSize: 10, fontWeight: '700' },
   modal: { flex: 1, backgroundColor: colors.canvas }, modalHeader: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.surface }, modalTitle: { color: colors.ink, fontSize: 20, fontWeight: '900' }, modalSubtitle: { color: colors.inkMuted, fontSize: 10, marginTop: 3 }, close: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.canvas }, search: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 9, margin: 15, marginBottom: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, searchInput: { flex: 1, color: colors.ink, fontSize: 14 }, quickWrap: { paddingHorizontal: 15, paddingBottom: 8 }, quickTrigger: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: radius.md, backgroundColor: colors.primarySoft }, quickTriggerText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, quickCard: { padding: 15, paddingBottom: 16, borderRadius: radius.lg, backgroundColor: colors.surface }, quickTitle: { color: colors.ink, fontSize: 15, fontWeight: '900', marginBottom: 13 }, selectorList: { padding: 15, paddingTop: 7, paddingBottom: 34, gap: 8 }, selectorRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface }, selectorIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, selectorInitial: { color: colors.primary, fontSize: 15, fontWeight: '900' }, selectorName: { color: colors.ink, fontSize: 13, fontWeight: '800' }, selectorMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 4 }, selectorEmpty: { alignItems: 'center', paddingVertical: 70 }, selectorEmptyText: { color: colors.inkMuted, fontSize: 11, paddingVertical: 12 }, referenceEmpty: { minWidth: 285, padding: 13, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, referenceRefresh: { minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 13, borderRadius: radius.md, backgroundColor: colors.primarySoft }, referenceRefreshDisabled: { opacity: 0.55 }, referenceRefreshText: { color: colors.primary, fontSize: 11, fontWeight: '900' },

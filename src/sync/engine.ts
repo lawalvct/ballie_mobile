@@ -20,7 +20,7 @@ type OutboxRow = {
 };
 
 let activeSync: Promise<BootstrapData | null> | null = null;
-const SUPPORTED_SYNC_SCHEMA_VERSION = 2;
+const SUPPORTED_SYNC_SCHEMA_VERSION = 3;
 
 export function runFullSync(): Promise<BootstrapData | null> {
   activeSync ??= performSync().finally(() => { activeSync = null; });

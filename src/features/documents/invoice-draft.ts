@@ -6,7 +6,9 @@ export type InvoiceLineDraft = {
   description: string;
   quantity: DecimalInput;
   rate: DecimalInput;
+  /** @deprecated Web-compatible invoices use signed ledger adjustments instead. */
   discount: DecimalInput;
+  /** @deprecated Web-compatible invoices use one invoice tax code instead. */
   vatRate: DecimalInput;
 };
 
@@ -35,6 +37,31 @@ export type InvoiceFamily =
   | 'purchase_return';
 
 export type InvoicePartyKind = 'customer' | 'vendor';
+
+export type InvoiceVatAppliesTo = 'items_only' | 'items_and_charges';
+
+export type InvoiceTaxTreatment = 'standard' | 'zero_rated' | 'exempt' | 'out_of_scope';
+
+export type InvoiceTaxRate = {
+  id: string | number;
+  code?: string | null;
+  name?: string | null;
+  rate: DecimalInput;
+  treatment: InvoiceTaxTreatment | string;
+  applies_to?: 'sales' | 'purchases' | 'both' | string | null;
+  sales_ledger_account_id?: string | number | null;
+  purchase_ledger_account_id?: string | number | null;
+  is_default?: boolean;
+  is_active?: boolean;
+  effective_from?: string | null;
+  effective_to?: string | null;
+};
+
+export type InvoiceVatCalculationInput = {
+  enabled: boolean;
+  taxRate?: InvoiceTaxRate | null;
+  appliesTo: InvoiceVatAppliesTo;
+};
 
 export type InvoiceVoucherTypeClassification = {
   isInvoice: boolean;
@@ -70,6 +97,9 @@ export type InvoiceTotalsCalculation = {
   discountTotal: number | null;
   netSubtotal: number | null;
   vatTotal: number | null;
+  vatBase: number | null;
+  vatRate: number | null;
+  vatTreatment: string | null;
   adjustmentsTotal: number | null;
   grandTotal: number | null;
 };
@@ -88,6 +118,9 @@ export type InvoiceDraftInput = {
   notes?: string | null;
   lines: readonly InvoiceLineDraft[];
   additionalLedgerAdjustments?: readonly InvoiceLedgerAdjustmentDraft[];
+  vatEnabled?: boolean;
+  taxRate?: InvoiceTaxRate | null;
+  vatAppliesTo?: InvoiceVatAppliesTo;
   status: 'draft' | 'posted';
   provisionalNumber: string;
 };
@@ -129,7 +162,8 @@ type InvoiceSyncPayloadBase = {
   additional_ledger_accounts: InvoiceSyncLedgerAdjustmentPayload[];
   vat_enabled: boolean;
   vat_amount: number;
-  vat_applies_to: 'items_only';
+  vat_applies_to: InvoiceVatAppliesTo;
+  tax_rate_id: number | null;
   status: 'draft' | 'posted';
   client_voucher_number: string;
 };
@@ -332,11 +366,7 @@ export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalcula
   const issues: InvoiceDraftIssue[] = [];
   const quantity = parseFiniteDecimal(line.quantity);
   const parsedRate = parseFiniteDecimal(line.rate);
-  const parsedDiscount = parseFiniteDecimal(line.discount);
-  const parsedVatRate = parseFiniteDecimal(line.vatRate);
   const rate = parsedRate === null ? null : tryRound(parsedRate);
-  const discount = parsedDiscount === null ? null : tryRound(parsedDiscount);
-  const vatRate = parsedVatRate === null ? null : tryRound(parsedVatRate);
 
   if (!line.productSyncUuid.trim()) {
     issues.push(issue('product_required', 'productSyncUuid', 'Choose a product or service.'));
@@ -346,16 +376,6 @@ export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalcula
   if (parsedRate === null) issues.push(issue('rate_invalid', 'rate', 'Enter a valid rate.'));
   else if (rate === null) issues.push(issue('rate_out_of_range', 'rate', 'Rate is too large.'));
   else if (rate < 0) issues.push(issue('rate_negative', 'rate', 'Rate cannot be negative.'));
-  if (parsedDiscount === null) issues.push(issue('discount_invalid', 'discount', 'Enter a valid discount.'));
-  else if (discount === null) {
-    issues.push(issue('discount_out_of_range', 'discount', 'Discount is too large.'));
-  }
-  else if (discount < 0) issues.push(issue('discount_negative', 'discount', 'Discount cannot be negative.'));
-  if (parsedVatRate === null) issues.push(issue('vat_rate_invalid', 'vatRate', 'Enter a valid VAT rate.'));
-  else if (vatRate === null) issues.push(issue('vat_rate_out_of_range', 'vatRate', 'VAT rate is too large.'));
-  else if (vatRate < 0 || vatRate > 100) {
-    issues.push(issue('vat_rate_out_of_range', 'vatRate', 'VAT rate must be between 0 and 100.'));
-  }
 
   let grossAmount: number | null = null;
   if (quantity !== null && quantity > 0 && rate !== null && rate >= 0) {
@@ -365,45 +385,21 @@ export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalcula
     }
   }
 
-  if (grossAmount !== null && discount !== null && discount >= 0 && discount > grossAmount) {
-    issues.push(issue(
-      'discount_exceeds_gross',
-      'discount',
-      'Discount cannot be greater than the line amount.',
-    ));
-  }
-
-  const canCalculate = grossAmount !== null
-    && discount !== null
-    && discount >= 0
-    && discount <= grossAmount
-    && vatRate !== null
-    && vatRate >= 0
-    && vatRate <= 100;
-  const taxableAmount = canCalculate && grossAmount !== null && discount !== null
-    ? tryRound(grossAmount - discount)
-    : null;
-  const vatAmount = taxableAmount === null || vatRate === null
-    ? null
-    : tryRound(taxableAmount * vatRate / 100);
-  const totalAmount = taxableAmount === null || vatAmount === null
-    ? null
-    : tryRound(taxableAmount + vatAmount);
-
-  if (canCalculate && (taxableAmount === null || vatAmount === null || totalAmount === null)) {
-    issues.push(issue('line_total_out_of_range', 'rate', 'This line total is too large.'));
-  }
+  // The web invoice keeps each line at quantity x rate. Discounts/charges are
+  // signed ledger rows and VAT is calculated once from the selected tax code.
+  const taxableAmount = grossAmount;
+  const totalAmount = grossAmount;
 
   return {
     valid: issues.length === 0,
     issues,
     quantity,
     rate,
-    discount,
-    vatRate,
+    discount: 0,
+    vatRate: 0,
     grossAmount,
     taxableAmount,
-    vatAmount,
+    vatAmount: 0,
     totalAmount,
   };
 }
@@ -411,6 +407,7 @@ export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalcula
 export function calculateInvoiceTotals(
   lines: readonly InvoiceLineDraft[],
   adjustments: readonly InvoiceLedgerAdjustmentDraft[] = [],
+  vat: InvoiceVatCalculationInput = { enabled: false, appliesTo: 'items_only' },
 ): InvoiceTotalsCalculation {
   const calculatedLines = lines.map(calculateInvoiceLine);
   const issues = calculatedLines.flatMap((line, index) => line.issues.map((entry) => ({
@@ -450,25 +447,41 @@ export function calculateInvoiceTotals(
   });
 
   const grossValues = calculatedLines.map((line) => line.grossAmount);
-  const discountValues = calculatedLines.map((line) => line.discount);
-  const taxableValues = calculatedLines.map((line) => line.taxableAmount);
-  const vatValues = calculatedLines.map((line) => line.vatAmount);
-
   const subtotal = grossValues.every((value): value is number => value !== null)
     ? sumMoney(grossValues)
     : null;
-  const discountTotal = discountValues.every((value): value is number => value !== null)
-    ? sumMoney(discountValues)
-    : null;
-  const netSubtotal = taxableValues.every((value): value is number => value !== null)
-    ? sumMoney(taxableValues)
-    : null;
-  const vatTotal = vatValues.every((value): value is number => value !== null)
-    ? sumMoney(vatValues)
-    : null;
+  const discountTotal = subtotal === null ? null : 0;
+  const netSubtotal = subtotal;
   const adjustmentsTotal = adjustmentAmounts.length === adjustments.length
     ? sumMoney(adjustmentAmounts)
     : null;
+
+  const treatment = vat.taxRate?.treatment ?? null;
+  const parsedVatRate = vat.enabled && vat.taxRate
+    ? parseFiniteDecimal(vat.taxRate.rate)
+    : 0;
+  // Tax master rates can carry four decimal places; only the calculated
+  // currency amount is rounded to two decimals.
+  const vatRate = parsedVatRate;
+  if (vat.enabled && !vat.taxRate) {
+    issues.push(issue('tax_rate_required', 'taxRate', 'Choose a VAT tax code.'));
+  } else if (vat.enabled && (vatRate === null || vatRate < 0 || vatRate > 100)) {
+    issues.push(issue('tax_rate_invalid', 'taxRate', 'Choose a valid VAT tax code.'));
+  }
+
+  const vatBase = subtotal === null || adjustmentsTotal === null
+    ? null
+    : tryRound(Math.max(
+      vat.appliesTo === 'items_and_charges' ? subtotal + adjustmentsTotal : subtotal,
+      0,
+    ));
+  const vatTotal = !vat.enabled
+    ? 0
+    : vatBase === null || vatRate === null || !treatment
+      ? null
+      : treatment === 'standard'
+        ? tryRound(vatBase * vatRate / 100)
+        : 0;
   const grandTotal = netSubtotal === null || vatTotal === null || adjustmentsTotal === null
     ? null
     : tryRound(netSubtotal + vatTotal + adjustmentsTotal);
@@ -492,6 +505,9 @@ export function calculateInvoiceTotals(
     discountTotal,
     netSubtotal,
     vatTotal,
+    vatBase,
+    vatRate,
+    vatTreatment: treatment,
     adjustmentsTotal,
     grandTotal,
   };
@@ -500,7 +516,12 @@ export function calculateInvoiceTotals(
 export function validateInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftValidation {
   const issues: InvoiceDraftIssue[] = [];
   const classification = classifyInvoiceVoucherType(input.voucherType, input.voucherTypes);
-  const totals = calculateInvoiceTotals(input.lines, input.additionalLedgerAdjustments);
+  const vatAppliesTo = input.vatAppliesTo ?? 'items_only';
+  const totals = calculateInvoiceTotals(input.lines, input.additionalLedgerAdjustments, {
+    enabled: input.vatEnabled === true,
+    taxRate: input.taxRate,
+    appliesTo: vatAppliesTo,
+  });
 
   if (!input.voucherType) {
     issues.push(issue('voucher_type_required', 'voucherType', 'Choose an invoice type.'));
@@ -535,6 +556,12 @@ export function validateInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftVali
   if (!input.partySyncUuid.trim()) {
     issues.push(issue('party_required', 'partySyncUuid', 'Choose a customer or vendor.'));
   }
+  if (input.vatEnabled && input.taxRate && ledgerAccountId(input.taxRate.id) === null) {
+    issues.push(issue('tax_rate_id_required', 'taxRate', 'The VAT tax code is missing its server ID.'));
+  }
+  if (vatAppliesTo !== 'items_only' && vatAppliesTo !== 'items_and_charges') {
+    issues.push(issue('vat_applies_to_invalid', 'vatAppliesTo', 'Choose what VAT applies to.'));
+  }
   if (input.lines.length === 0) {
     issues.push(issue('lines_required', 'lines', 'Add at least one product or service.'));
   } else if (!totals.lines.some((line) => line.valid)) {
@@ -565,7 +592,8 @@ export function buildInvoiceSyncPayload(input: InvoiceDraftInput): InvoicePayloa
   const typeId = voucherTypeId(input.voucherType);
   const typeCode = normalizedVoucherCode(input.voucherType.code);
   const vatAmount = validation.totals.vatTotal;
-  if (typeId === null || !typeCode || vatAmount === null) {
+  const taxRateId = input.vatEnabled && input.taxRate ? ledgerAccountId(input.taxRate.id) : null;
+  if (typeId === null || !typeCode || vatAmount === null || (input.vatEnabled && taxRateId === null)) {
     return {
       ok: false,
       issues: [issue('payload_not_buildable', 'voucherType', 'Invoice payload could not be built.')],
@@ -580,8 +608,8 @@ export function buildInvoiceSyncPayload(input: InvoiceDraftInput): InvoicePayloa
       description: line.description.trim() || line.name.trim(),
       quantity: calculated.quantity!,
       rate: roundToTwoDecimals(calculated.rate!),
-      discount: roundToTwoDecimals(calculated.discount!),
-      vat_rate: roundToTwoDecimals(calculated.vatRate!),
+      discount: 0,
+      vat_rate: 0,
     };
   });
   const additionalLedgerAccounts = (input.additionalLedgerAdjustments ?? []).map(
@@ -605,9 +633,10 @@ export function buildInvoiceSyncPayload(input: InvoiceDraftInput): InvoicePayloa
     notes: optionalText(input.notes),
     items,
     additional_ledger_accounts: additionalLedgerAccounts,
-    vat_enabled: validation.totals.lines.some((line) => (line.vatRate ?? 0) > 0),
+    vat_enabled: input.vatEnabled === true,
     vat_amount: vatAmount,
-    vat_applies_to: 'items_only',
+    vat_applies_to: input.vatAppliesTo ?? 'items_only',
+    tax_rate_id: taxRateId,
     status: input.status,
     client_voucher_number: input.provisionalNumber.trim(),
   };

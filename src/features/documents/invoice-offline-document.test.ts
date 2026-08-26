@@ -15,8 +15,8 @@ const line = {
   description: 'Heavy-duty carton',
   quantity: '2',
   rate: '100',
-  discount: '10',
-  vatRate: '7.5',
+  discount: '0',
+  vatRate: '0',
 };
 
 function savedRecord(
@@ -34,6 +34,12 @@ function savedRecord(
       due_date: '2026-08-21',
       party_name: 'ABC Stores Ltd.',
       status: 'posted',
+      vat_enabled: true,
+      vat_applies_to: 'items_and_charges',
+      tax_rate_id: 7,
+      tax_rate_name: 'VAT 7.5%',
+      tax_rate: 7.5,
+      tax_treatment: 'standard',
       items: [
         {
           product_sync_uuid: line.productSyncUuid,
@@ -85,11 +91,12 @@ describe('offline invoice document normalization', () => {
     expect(document.totals).toMatchObject({
       valid: true,
       subtotal: 200,
-      discountTotal: 10,
-      netSubtotal: 190,
-      vatTotal: 14.25,
+      discountTotal: 0,
+      netSubtotal: 200,
+      vatBase: 205,
+      vatTotal: 15.38,
       adjustmentsTotal: 5,
-      grandTotal: 209.25,
+      grandTotal: 220.38,
     });
 
     const html = renderOfflineInvoiceHtml(document);
@@ -104,8 +111,8 @@ describe('offline invoice document normalization', () => {
     expect(html).toContain('<p>POSTING REQUESTED</p>');
     expect(html).not.toContain('<p>POSTED</p>');
     expect(html).toContain('₦200.00');
-    expect(html).toContain('₦14.25');
-    expect(html).toContain('₦209.25');
+    expect(html).toContain('₦15.38');
+    expect(html).toContain('₦220.38');
   });
 
   it('normalizes an unfinished composer draft without database metadata', () => {
@@ -135,6 +142,15 @@ describe('offline invoice document normalization', () => {
           narration: 'Local delivery',
         },
       ],
+      vatEnabled: true,
+      vatAppliesTo: 'items_and_charges',
+      taxRate: {
+        id: 7,
+        code: 'VAT-STD',
+        name: 'VAT 7.5%',
+        rate: 7.5,
+        treatment: 'standard',
+      },
     };
 
     const document = buildOfflineInvoiceDocument(
@@ -155,7 +171,7 @@ describe('offline invoice document normalization', () => {
       status: 'DRAFT',
       referenceNumber: 'PO-18',
     });
-    expect(document.totals.grandTotal).toBe(209.25);
+    expect(document.totals.grandTotal).toBe(220.38);
     const html = renderOfflineInvoiceHtml(document);
     expect(html).toContain('<strong>UNFINISHED DRAFT</strong>');
     expect(html).toContain('<span>NOT SUBMITTED</span>');
@@ -184,15 +200,15 @@ describe('offline invoice document normalization', () => {
             description: 'Heavy-duty carton',
             quantity: 2,
             rate: 100,
-            discount_amount: 10,
-            tax_percentage: 7.5,
+            discount_amount: 0,
+            tax_percentage: 0,
           },
         ],
         additional_ledger_accounts: [
           {
             ledger_account_id: 31,
-            amount: 14.25,
-            narration: 'VAT @ line rates (server calculated)',
+            amount: 15.38,
+            narration: 'VAT @ 7.5% (VAT 7.5%; items + charges/discounts)',
           },
           {
             ledger_account_id: 9,
@@ -229,7 +245,7 @@ describe('offline invoice document normalization', () => {
     });
     expect(document.adjustments).toHaveLength(1);
     expect(document.totals.adjustmentsTotal).toBe(5);
-    expect(document.totals.grandTotal).toBe(209.25);
+    expect(document.totals.grandTotal).toBe(220.38);
 
     const html = renderOfflineInvoiceHtml(document);
     expect(html).toContain('data-invoice-copy="local"');
@@ -497,14 +513,14 @@ describe('offline invoice HTML safety', () => {
     expect(html).toContain('<td class="details-cell details-meta">');
     expect(html).toContain('<table class="summary-table" role="presentation">');
     expect(html).toContain('<td class="summary-label">Invoice total</td>');
-    expect(html).toContain('<td class="summary-value">₦209.25</td>');
+    expect(html).toContain('<td class="summary-value">₦220.38</td>');
     expect(html).toContain('<div class="copy-sections">');
     expect(html).toContain('<table class="lines"><tbody><tr class="line-head"><td>#</td>');
     expect(html).toContain(
       '.adjustments { margin-top: 18px; break-inside: avoid; page-break-inside: avoid; }',
     );
     expect(html).toContain(
-      '<tr class="adjustment-title"><td colspan="2">Charges and adjustments</td></tr>',
+      '<tr class="adjustment-title"><td colspan="2">Additional charges / discounts</td></tr>',
     );
     expect(html).toContain('page-break-inside: avoid;');
     expect(html).not.toContain('display: grid');
