@@ -12,8 +12,8 @@ import {
   type PosSession,
 } from '@/api/pos';
 import { AppHeader } from '@/components/ui/AppHeader';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
-import { FormField } from '@/components/ui/FormField';
 import { Screen } from '@/components/ui/Screen';
 import { listRecords, saveOfflineCreateOnlyRecord, type LocalRecord } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
@@ -22,6 +22,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { formatAmountInput, normalizeAmountInput } from '@/utils/amount-input';
 
 type CartLine = { product: LocalRecord; quantity: number; discount: number };
 
@@ -274,11 +275,10 @@ export function PosScreen() {
             {selectedRegister === register.id ? <View style={styles.dot} /> : null}
           </Pressable>
         ))}
-        <FormField
+        <AmountField
           label="Opening cash balance"
           value={openingBalance}
           onChangeText={setOpeningBalance}
-          keyboardType="decimal-pad"
         />
         <Button
           label="Open register"
@@ -372,8 +372,8 @@ export function PosScreen() {
             <View style={styles.discountRow}>
               <Text style={styles.discountLabel}>Line discount</Text>
               <TextInput
-                value={line.discount ? String(line.discount) : ''}
-                onChangeText={(value) => setLineDiscount(line.product.syncUuid, value)}
+                value={formatAmountInput(line.discount ? String(line.discount) : '')}
+                onChangeText={(value) => setLineDiscount(line.product.syncUuid, normalizeAmountInput(value))}
                 keyboardType="decimal-pad"
                 placeholder="0.00"
                 placeholderTextColor="#9AA1B3"
@@ -436,12 +436,12 @@ export function PosScreen() {
               {String(method?.data.name ?? method?.data.code ?? 'Payment')}
             </Text>
             <TextInput
-              value={paymentAmounts[syncUuid] ?? ''}
+              value={formatAmountInput(paymentAmounts[syncUuid] ?? '')}
               onChangeText={(value) =>
-                setPaymentAmounts((current) => ({ ...current, [syncUuid]: value }))
+                setPaymentAmounts((current) => ({ ...current, [syncUuid]: normalizeAmountInput(value) }))
               }
               keyboardType="decimal-pad"
-              placeholder={selectedMethods.length === 1 ? total.toFixed(2) : 'Amount'}
+              placeholder={selectedMethods.length === 1 ? formatAmountInput(total.toFixed(2)) : 'Amount'}
               placeholderTextColor="#9AA1B3"
               style={styles.amountInput}
             />

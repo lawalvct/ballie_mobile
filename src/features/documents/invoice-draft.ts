@@ -188,6 +188,13 @@ const FAMILY_BY_ROOT = {
 
 type InvoiceRootCode = keyof typeof FAMILY_BY_ROOT;
 
+const CORE_INVOICE_TYPE_DISPLAY_ORDER: readonly InvoiceRootCode[] = [
+  'SV',
+  'PUR',
+  'SR',
+  'PR',
+];
+
 function issue(code: string, path: string, message: string): InvoiceDraftIssue {
   return { code, path, message };
 }
@@ -360,6 +367,36 @@ export function filterInvoiceVoucherTypes(
   types: readonly InvoiceVoucherType[],
 ): InvoiceVoucherType[] {
   return types.filter((type) => isInvoiceVoucherType(type, types));
+}
+
+/**
+ * Keeps the four core invoice types in workflow order instead of allowing
+ * catalog/name sorting to separate Sales from Purchase. Custom invoice types
+ * retain their original relative order after the core types.
+ */
+export function sortInvoiceVoucherTypesForDisplay(
+  types: readonly InvoiceVoucherType[],
+): InvoiceVoucherType[] {
+  return types
+    .map((type, originalIndex) => ({ type, originalIndex }))
+    .sort((left, right) => {
+      const leftRank = CORE_INVOICE_TYPE_DISPLAY_ORDER.indexOf(
+        normalizedVoucherCode(left.type.code) as InvoiceRootCode,
+      );
+      const rightRank = CORE_INVOICE_TYPE_DISPLAY_ORDER.indexOf(
+        normalizedVoucherCode(right.type.code) as InvoiceRootCode,
+      );
+      const normalizedLeftRank = leftRank === -1
+        ? CORE_INVOICE_TYPE_DISPLAY_ORDER.length
+        : leftRank;
+      const normalizedRightRank = rightRank === -1
+        ? CORE_INVOICE_TYPE_DISPLAY_ORDER.length
+        : rightRank;
+
+      return normalizedLeftRank - normalizedRightRank
+        || left.originalIndex - right.originalIndex;
+    })
+    .map(({ type }) => type);
 }
 
 export function calculateInvoiceLine(line: InvoiceLineDraft): InvoiceLineCalculation {

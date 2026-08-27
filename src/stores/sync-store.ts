@@ -5,6 +5,7 @@ import { getSyncCounts, loadMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { getCachedSession } from '@/storage/session-vault';
 import { runFullSync } from '@/sync/engine';
+import { normalizeBootstrap } from '@/sync/types';
 import type { BootstrapData } from '@/sync/types';
 
 export type SyncCounts = { pending: number; failed: number; conflicts: number };
@@ -30,7 +31,7 @@ async function cachedState() {
     loadMeta<BootstrapData>(scopeKey, 'bootstrap'),
     getSyncCounts(scopeKey),
   ]);
-  return { bootstrap, counts };
+  return { bootstrap: normalizeBootstrap(bootstrap), counts };
 }
 
 export const useSyncStore = create<SyncState>((set) => ({
@@ -78,5 +79,6 @@ export function hasPermission(permission: string): boolean {
 
 export function hasModule(module: string): boolean {
   const bootstrap = useSyncStore.getState().bootstrap;
-  return bootstrap?.tenant.enabled_modules.includes(module) !== false;
+  const modules = bootstrap?.tenant.enabled_modules;
+  return !Array.isArray(modules) || modules.includes(module);
 }

@@ -5,6 +5,7 @@ export type EntityField = {
   label: string;
   required?: boolean;
   keyboard?: 'default' | 'email-address' | 'phone-pad' | 'decimal-pad';
+  monetary?: boolean;
   multiline?: boolean;
   placeholder?: string;
 };
@@ -50,8 +51,8 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
       { key: 'name', label: 'Name', required: true },
       { key: 'sku', label: 'SKU' },
       { key: 'barcode', label: 'Barcode' },
-      { key: 'sales_rate', label: 'Selling price', keyboard: 'decimal-pad' },
-      { key: 'purchase_rate', label: 'Purchase price', keyboard: 'decimal-pad' },
+      { key: 'sales_rate', label: 'Selling price', keyboard: 'decimal-pad', monetary: true },
+      { key: 'purchase_rate', label: 'Purchase price', keyboard: 'decimal-pad', monetary: true },
       { key: 'description', label: 'Description', multiline: true },
     ],
   },

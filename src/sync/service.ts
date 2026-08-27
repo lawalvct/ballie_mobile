@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { apiClient, tenantApiPath } from '@/api/client';
 import { scopedSecureStoreKey } from '@/storage/scoped-secure-store-key';
 import type { ApiEnvelope } from '@/types/api';
+import { normalizeBootstrap } from '@/sync/types';
 import type { BootstrapData, PullData, PushData, SyncMutation } from '@/sync/types';
 
 const DEVICE_KEY = 'ballie.device.uuid.v2';
@@ -62,7 +63,7 @@ export async function isPushEnabled(scopeKey: string): Promise<boolean> {
 
 export async function getBootstrap(tenantSlug: string): Promise<BootstrapData> {
   const response = await apiClient.get<ApiEnvelope<BootstrapData>>(tenantApiPath(tenantSlug, 'sync/bootstrap'));
-  return response.data.data;
+  return normalizeBootstrap(response.data.data);
 }
 
 export async function getCompanyLogoUrl(tenantSlug: string): Promise<string | null> {

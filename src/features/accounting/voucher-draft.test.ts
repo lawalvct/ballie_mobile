@@ -1,4 +1,9 @@
-import { validateVoucherDraft, voucherDraftTotals, type VoucherDraftEntry } from '@/features/accounting/voucher-draft';
+import {
+  validateVoucherDraft,
+  voucherApiActionForIntent,
+  voucherDraftTotals,
+  type VoucherDraftEntry,
+} from '@/features/accounting/voucher-draft';
 
 const entries: VoucherDraftEntry[] = [
   { id: '1', ledgerAccountId: 10, debit: '250', credit: '', particulars: '' },
@@ -17,5 +22,11 @@ describe('voucher draft', () => {
       date: '2026-08-07',
       entries: [{ ...entries[0], debit: '300' }, entries[1]],
     })).toBe('Total debits and credits must be equal.');
+  });
+
+  it('maps mobile save choices to the voucher API actions', () => {
+    expect(voucherApiActionForIntent('draft')).toBe('save');
+    expect(voucherApiActionForIntent('post')).toBe('save_and_post');
+    expect(voucherApiActionForIntent('post-new')).toBe('save_and_post');
   });
 });

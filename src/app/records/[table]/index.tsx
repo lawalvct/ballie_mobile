@@ -1,1 +1,9 @@
-export { RecordsListScreen as default } from '@/features/records/RecordsListScreen';
+import { Redirect, type Href, useLocalSearchParams } from 'expo-router';
+
+import { RecordsListScreen } from '@/features/records/RecordsListScreen';
+
+export default function RecordsRoute() {
+  const { table } = useLocalSearchParams<{ table?: string }>();
+  if (table === 'ledger_accounts') return <Redirect href={'/accounting/accounts' as Href} />;
+  return <RecordsListScreen />;
+}

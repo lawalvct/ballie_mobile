@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
+  ChevronUp,
   PackagePlus,
   Plus,
   RefreshCw,
@@ -35,6 +36,7 @@ import {
   requestInvoicePdf,
 } from '@/api/document-exports';
 import { SyncStatusBadge } from '@/components/sync/SyncStatusBadge';
+import { AmountField } from '@/components/ui/AmountField';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
@@ -56,6 +58,7 @@ import {
   filterInvoiceVoucherTypes,
   localCalendarDate,
   parseFiniteDecimal,
+  sortInvoiceVoucherTypesForDisplay,
   type InvoiceDraftIssue,
   type InvoiceDraftInput,
   type InvoiceLedgerAdjustmentDraft,
@@ -155,14 +158,23 @@ function taxRateAppliesToParty(rate: InvoiceTaxRate, partyKind: InvoicePartyKind
 
 function selectableInvoiceVoucherTypes(rows: LocalRecord[]): LocalRecord[] {
   const allTypes = rows.map(recordType);
-  const invoiceTypes = filterInvoiceVoucherTypes(allTypes);
+  const invoiceTypes = sortInvoiceVoucherTypesForDisplay(
+    filterInvoiceVoucherTypes(allTypes),
+  );
+  const displayOrder = new Map(
+    invoiceTypes.map((type, index) => [type, index] as const),
+  );
+
   return rows.filter((row) => {
     const data = recordType(row);
     return data.id != null
       && row.data.is_active !== false
       && row.data.is_selectable !== false
       && invoiceTypes.includes(data);
-  });
+  }).sort((left, right) =>
+    (displayOrder.get(recordType(left)) ?? Number.MAX_SAFE_INTEGER)
+    - (displayOrder.get(recordType(right)) ?? Number.MAX_SAFE_INTEGER),
+  );
 }
 
 function preferredVoucherTypeId(rows: LocalRecord[], preferredCode?: string): string {
@@ -231,6 +243,7 @@ export function InvoiceComposerScreen() {
   const [narration, setNarration] = useState('');
   const [termsAndConditions, setTermsAndConditions] = useState('');
   const [notes, setNotes] = useState('');
+  const [termsAndNotesExpanded, setTermsAndNotesExpanded] = useState(false);
   const [lines, setLines] = useState<InvoiceLineDraft[]>([]);
   const [adjustments, setAdjustments] = useState<AdjustmentDraft[]>([]);
   const [vatEnabled, setVatEnabled] = useState(false);
@@ -735,6 +748,7 @@ export function InvoiceComposerScreen() {
     setNarration('');
     setTermsAndConditions('');
     setNotes('');
+    setTermsAndNotesExpanded(false);
     setLines([]);
     setAdjustments([]);
     setVatEnabled(false);
@@ -1021,7 +1035,7 @@ export function InvoiceComposerScreen() {
         <View style={styles.card}>
           <View style={styles.twoColumns}><View style={styles.column}><FormField label="Invoice date" value={invoiceDate} onChangeText={(value) => { setInvoiceDate(value); touch(); }} placeholder="YYYY-MM-DD" editable={canEdit} /></View><View style={styles.column}><FormField label="Due date" value={dueDate} onChangeText={(value) => { setDueDate(value); touch(); }} placeholder="Optional" editable={canEdit} /></View></View>
           <FormField label="Reference number (optional)" value={referenceNumber} onChangeText={(value) => { setReferenceNumber(value); touch(); }} editable={canEdit} />
-          <FormField label="Narration (optional)" value={narration} onChangeText={(value) => { setNarration(value); touch(); }} multiline editable={canEdit} />
+          <FormField label="Narration (optional)" value={narration} onChangeText={(value) => { setNarration(value); touch(); }} multiline numberOfLines={2} style={styles.narrationInput} editable={canEdit} />
         </View>
 
         <View style={styles.sectionRow}><Text style={styles.section}>Items</Text>{canEdit ? <Pressable onPress={() => setSelector('product')} style={styles.inlineAction}><Plus size={16} color={colors.primary} /><Text style={styles.inlineActionText}>Add item</Text></Pressable> : null}</View>
@@ -1030,7 +1044,7 @@ export function InvoiceComposerScreen() {
           return <View key={`${line.productSyncUuid}-${index}`} style={styles.lineCard}>
             <View style={styles.lineHeader}><View style={styles.lineNumber}><Text style={styles.lineNumberText}>{index + 1}</Text></View><View style={styles.flex}><Text numberOfLines={1} style={styles.lineName}>{line.name}</Text><Text style={styles.lineMeta}>{calculated?.valid ? money(calculated.totalAmount) : 'Check line values'}</Text></View>{canEdit ? <Pressable accessibilityLabel={`Remove ${line.name}`} hitSlop={10} onPress={() => { setLines((current) => current.filter((_, position) => position !== index)); touch(); }}><Trash2 size={19} color={colors.danger} /></Pressable> : null}</View>
             <FormField label="Description" value={String(line.description)} onChangeText={(value) => changeLine(index, 'description', value)} editable={canEdit} />
-            <View style={styles.twoColumns}><View style={styles.column}><FormField label="Quantity" value={String(line.quantity)} onChangeText={(value) => changeLine(index, 'quantity', value)} keyboardType="decimal-pad" editable={canEdit} /></View><View style={styles.column}><FormField label={`Rate (${currency})`} value={String(line.rate)} onChangeText={(value) => changeLine(index, 'rate', value)} keyboardType="decimal-pad" editable={canEdit} /></View></View>
+            <View style={styles.twoColumns}><View style={styles.column}><FormField label="Quantity" value={String(line.quantity)} onChangeText={(value) => changeLine(index, 'quantity', value)} keyboardType="decimal-pad" editable={canEdit} /></View><View style={styles.column}><AmountField label={`Rate (${currency})`} value={line.rate} onChangeText={(value) => changeLine(index, 'rate', value)} editable={canEdit} /></View></View>
             {calculated?.issues[0] ? <Text style={styles.lineError}>{calculated.issues[0].message}</Text> : null}
           </View>;
         })}
@@ -1038,7 +1052,7 @@ export function InvoiceComposerScreen() {
 
         <View style={styles.sectionRow}><Text style={styles.section}>Charges & discounts</Text>{canEdit ? <Pressable onPress={() => setSelector('adjustment')} style={styles.inlineAction}><Plus size={16} color={colors.primary} /><Text style={styles.inlineActionText}>Add</Text></Pressable> : null}</View>
         <Text style={styles.sectionHint}>Use a positive amount for a charge or a negative amount for a discount.</Text>
-        {adjustments.map((adjustment, index) => <View key={adjustment.key} style={styles.adjustmentCard}><View style={styles.adjustmentHeader}><Text numberOfLines={1} style={styles.adjustmentName}>{adjustment.accountName}</Text>{canEdit ? <Pressable onPress={() => { setAdjustments((current) => current.filter((item) => item.key !== adjustment.key)); touch(); }}><X size={18} color={colors.danger} /></Pressable> : null}</View><View style={styles.twoColumns}><View style={styles.column}><FormField label="Amount" value={String(adjustment.amount)} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, amount: value } : item)); touch(); }} keyboardType="numbers-and-punctuation" editable={canEdit} /></View><View style={styles.column}><FormField label="Description" value={String(adjustment.narration ?? '')} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, narration: value } : item)); touch(); }} editable={canEdit} /></View></View></View>)}
+        {adjustments.map((adjustment, index) => <View key={adjustment.key} style={styles.adjustmentCard}><View style={styles.adjustmentHeader}><Text numberOfLines={1} style={styles.adjustmentName}>{adjustment.accountName}</Text>{canEdit ? <Pressable onPress={() => { setAdjustments((current) => current.filter((item) => item.key !== adjustment.key)); touch(); }}><X size={18} color={colors.danger} /></Pressable> : null}</View><View style={styles.twoColumns}><View style={styles.column}><AmountField label="Amount" value={adjustment.amount} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, amount: value } : item)); touch(); }} allowNegative editable={canEdit} /></View><View style={styles.column}><FormField label="Description" value={String(adjustment.narration ?? '')} onChangeText={(value) => { setAdjustments((current) => current.map((item, position) => position === index ? { ...item, narration: value } : item)); touch(); }} editable={canEdit} /></View></View></View>)}
 
         <Text style={styles.section}>VAT</Text>
         <View style={styles.vatCard}>
@@ -1065,11 +1079,34 @@ export function InvoiceComposerScreen() {
           </> : null}
         </View>
 
-        <Text style={styles.section}>Terms & notes</Text>
-        <View style={styles.card}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Terms and notes"
+          accessibilityHint={termsAndNotesExpanded ? 'Collapses the optional fields' : 'Expands the optional fields'}
+          accessibilityState={{ expanded: termsAndNotesExpanded }}
+          onPress={() => setTermsAndNotesExpanded((expanded) => !expanded)}
+          style={styles.optionalSectionToggle}
+        >
+          <View style={styles.flex}>
+            <Text style={styles.optionalSectionTitle}>Terms & notes</Text>
+            <Text style={styles.optionalSectionHint}>
+              {termsAndNotesExpanded
+                ? 'Tap to hide optional fields'
+                : termsAndConditions.trim() || notes.trim()
+                  ? 'Optional details added'
+                  : 'Tap to add optional details'}
+            </Text>
+          </View>
+          <View style={styles.optionalSectionIcon}>
+            {termsAndNotesExpanded
+              ? <ChevronUp size={18} color={colors.primary} />
+              : <ChevronDown size={18} color={colors.primary} />}
+          </View>
+        </Pressable>
+        {termsAndNotesExpanded ? <View style={styles.card}>
           <FormField label="Terms & conditions (optional)" value={termsAndConditions} onChangeText={(value) => { setTermsAndConditions(value); touch(); }} multiline editable={canEdit} />
           <FormField label="Notes (optional)" value={notes} onChangeText={(value) => { setNotes(value); touch(); }} multiline editable={canEdit} />
-        </View>
+        </View> : null}
 
         <View style={styles.totalsCard}>
           <View style={styles.totalRow}><Text style={styles.totalLabel}>Items total</Text><Text style={styles.totalAmount}>{money(totals.subtotal)}</Text></View>
@@ -1084,7 +1121,7 @@ export function InvoiceComposerScreen() {
         {record || draftTouched || params.draftUuid ? <Button label="Preview & print A4 offline" variant="secondary" loading={preparingPreview} onPress={() => void openOfflinePreview()} style={styles.secondaryButton} /> : null}
         {record?.syncStatus === 'synced' ? <Button label="Share official invoice PDF" variant="secondary" loading={exporting} onPress={() => void shareInvoicePdf()} style={styles.secondaryButton} /> : null}
 
-        {canRecordPayment ? <View style={styles.paymentCard}><Text style={styles.paymentTitle}>Record payment</Text><Text style={styles.paymentHelp}>Online only. The server creates the official receipt or payment voucher.</Text><FormField label="Payment date" value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" /><FormField label="Amount" value={paymentAmount} onChangeText={setPaymentAmount} keyboardType="decimal-pad" /><Text style={styles.fieldLabel}>Cash or bank account</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.paymentAccounts}>{paymentAccounts.map((account) => <Pressable key={account.syncUuid} onPress={() => setPaymentAccountId(account.syncUuid)} style={[styles.paymentAccount, paymentAccountId === account.syncUuid && styles.paymentAccountSelected]}><Text numberOfLines={1} style={styles.paymentAccountText}>{String(account.data.name ?? account.data.code ?? 'Account')}</Text></Pressable>)}</ScrollView><FormField label="Reference (optional)" value={paymentReference} onChangeText={setPaymentReference} /><FormField label="Notes (optional)" value={paymentNotes} onChangeText={setPaymentNotes} multiline /><Button label="Record payment online" loading={recordingPayment} onPress={() => void submitPayment()} /></View> : null}
+        {canRecordPayment ? <View style={styles.paymentCard}><Text style={styles.paymentTitle}>Record payment</Text><Text style={styles.paymentHelp}>Online only. The server creates the official receipt or payment voucher.</Text><FormField label="Payment date" value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" /><AmountField label="Amount" value={paymentAmount} onChangeText={setPaymentAmount} /><Text style={styles.fieldLabel}>Cash or bank account</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.paymentAccounts}>{paymentAccounts.map((account) => <Pressable key={account.syncUuid} onPress={() => setPaymentAccountId(account.syncUuid)} style={[styles.paymentAccount, paymentAccountId === account.syncUuid && styles.paymentAccountSelected]}><Text numberOfLines={1} style={styles.paymentAccountText}>{String(account.data.name ?? account.data.code ?? 'Account')}</Text></Pressable>)}</ScrollView><FormField label="Reference (optional)" value={paymentReference} onChangeText={setPaymentReference} /><FormField label="Notes (optional)" value={paymentNotes} onChangeText={setPaymentNotes} multiline /><Button label="Record payment online" loading={recordingPayment} onPress={() => void submitPayment()} /></View> : null}
       </Screen>
 
       <Modal visible={selector !== null} animationType="slide" onRequestClose={() => setSelector(null)}>
@@ -1123,7 +1160,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   section: { color: colors.ink, fontSize: 16, fontWeight: '900', marginTop: 22, marginBottom: 10 }, sectionHint: { color: colors.inkMuted, fontSize: 10, lineHeight: 15, marginTop: -7, marginBottom: 10 }, sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, inlineAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 7, marginTop: 14, borderRadius: radius.pill, backgroundColor: colors.primarySoft }, inlineActionText: { color: colors.primary, fontSize: 10, fontWeight: '900' },
   typeChoices: { gap: 9, paddingBottom: 4 }, typeChoice: { minWidth: 132, maxWidth: 190, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, typeChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, typeName: { color: colors.ink, fontSize: 12, fontWeight: '800' }, typeNameSelected: { color: colors.primary }, typeMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 3 },
   selectCard: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, selectCardChosen: { borderColor: colors.secondary }, selectIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primarySoft }, selectTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' }, selectMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 4 },
-  card: { padding: 15, paddingBottom: 1, borderRadius: radius.lg, backgroundColor: colors.surface }, twoColumns: { flexDirection: 'row', gap: 10 }, column: { flex: 1, minWidth: 0 }, lineCard: { padding: 15, marginBottom: 11, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card }, lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, lineNumber: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.primarySoft }, lineNumberText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, lineName: { color: colors.ink, fontSize: 13, fontWeight: '900' }, lineMeta: { color: colors.primary, fontSize: 10, fontWeight: '700', marginTop: 3 }, lineError: { color: colors.danger, fontSize: 10, marginTop: -5, marginBottom: 6 }, addEmpty: { alignItems: 'center', padding: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, borderRadius: radius.lg, backgroundColor: colors.primarySoft }, addEmptyTitle: { color: colors.primary, fontSize: 14, fontWeight: '900', marginTop: 9 }, addEmptyText: { color: colors.inkMuted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 4 },
+  card: { padding: 15, paddingBottom: 1, borderRadius: radius.lg, backgroundColor: colors.surface }, narrationInput: { height: 72, minHeight: 72 }, optionalSectionToggle: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, paddingVertical: 12, marginTop: 22, marginBottom: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface }, optionalSectionTitle: { color: colors.ink, fontSize: 16, fontWeight: '900' }, optionalSectionHint: { color: colors.inkMuted, fontSize: 10, marginTop: 4 }, optionalSectionIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primarySoft }, twoColumns: { flexDirection: 'row', gap: 10 }, column: { flex: 1, minWidth: 0 }, lineCard: { padding: 15, marginBottom: 11, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card }, lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, lineNumber: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.primarySoft }, lineNumberText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, lineName: { color: colors.ink, fontSize: 13, fontWeight: '900' }, lineMeta: { color: colors.primary, fontSize: 10, fontWeight: '700', marginTop: 3 }, lineError: { color: colors.danger, fontSize: 10, marginTop: -5, marginBottom: 6 }, addEmpty: { alignItems: 'center', padding: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, borderRadius: radius.lg, backgroundColor: colors.primarySoft }, addEmptyTitle: { color: colors.primary, fontSize: 14, fontWeight: '900', marginTop: 9 }, addEmptyText: { color: colors.inkMuted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 4 },
   adjustmentCard: { padding: 14, paddingBottom: 0, marginBottom: 9, borderRadius: radius.md, backgroundColor: colors.surface }, adjustmentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, adjustmentName: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '800' }, totalsCard: { padding: 17, marginTop: 20, borderRadius: radius.lg, backgroundColor: colors.primarySoft }, totalRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 10 }, totalLabel: { color: colors.inkMuted, fontSize: 11 }, totalAmount: { color: colors.ink, fontSize: 11, fontWeight: '800' }, grandTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 13, marginTop: 3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.primary }, grandLabel: { color: colors.primary, fontSize: 14, fontWeight: '900' }, grandAmount: { color: colors.primary, fontSize: 21, fontWeight: '900' }, formError: { color: colors.danger, fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 12 },
   vatCard: { padding: 15, borderRadius: radius.lg, backgroundColor: colors.surface }, vatToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, vatTitle: { color: colors.ink, fontSize: 13, fontWeight: '900' }, vatHelp: { color: colors.inkMuted, fontSize: 9, lineHeight: 14, marginTop: 3 }, vatEmpty: { gap: 10, marginTop: 11 }, vatWarning: { color: colors.warningInk, fontSize: 10, lineHeight: 15 }, taxChoices: { gap: 8, paddingTop: 9, paddingBottom: 15 }, taxChoice: { minWidth: 130, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.canvas }, taxChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, taxChoiceName: { color: colors.ink, fontSize: 11, fontWeight: '800' }, taxChoiceNameSelected: { color: colors.primary }, taxChoiceMeta: { color: colors.inkMuted, fontSize: 9, marginTop: 3, textTransform: 'capitalize' }, vatAppliesChoices: { flexDirection: 'row', gap: 8, marginBottom: 11 }, vatAppliesChoice: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.canvas }, vatAppliesChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, vatAppliesText: { color: colors.inkMuted, fontSize: 9, fontWeight: '800', textAlign: 'center' }, vatAppliesTextSelected: { color: colors.primary }, taxHint: { color: colors.inkMuted, fontSize: 9, lineHeight: 14 },
   saveArea: { marginTop: 18 }, saveRow: { flexDirection: 'row', gap: 10 }, saveButton: { flex: 1 }, postNew: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, borderRadius: radius.md, backgroundColor: colors.primarySoft }, postNewText: { color: colors.primary, fontSize: 11, fontWeight: '900' }, saveHelp: { color: colors.inkMuted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 8 }, secondaryButton: { marginTop: 12 },

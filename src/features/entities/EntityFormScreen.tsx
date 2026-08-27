@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/ui/AppHeader';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Screen } from '@/components/ui/Screen';
@@ -83,7 +84,13 @@ export function EntityFormScreen() {
       <AppHeader back title={title} subtitle="Saved securely on this device first" />
       {!canWrite ? <View style={styles.notice}><Text style={styles.noticeText}>You can view this record, but your current role cannot change it.</Text></View> : null}
       <View style={styles.card}>
-        {config.fields.map((field) => (
+        {config.fields.map((field) => field.monetary ? (
+          <AmountField
+            key={field.key} label={field.label} value={values[field.key] ?? ''}
+            onChangeText={(value) => { setValues((current) => ({ ...current, [field.key]: value })); setErrors((current) => ({ ...current, [field.key]: '' })); }}
+            placeholder={field.placeholder} error={errors[field.key]} editable={canWrite}
+          />
+        ) : (
           <FormField
             key={field.key} label={field.label} value={values[field.key] ?? ''}
             onChangeText={(value) => { setValues((current) => ({ ...current, [field.key]: value })); setErrors((current) => ({ ...current, [field.key]: '' })); }}

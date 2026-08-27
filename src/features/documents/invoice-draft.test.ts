@@ -4,6 +4,7 @@ import {
   calculateInvoiceTotals,
   classifyInvoiceVoucherType,
   filterInvoiceVoucherTypes,
+  sortInvoiceVoucherTypesForDisplay,
   isCalendarDate,
   localCalendarDate,
   parseFiniteDecimal,
@@ -240,6 +241,25 @@ describe('invoice voucher type helpers', () => {
       salesParent,
       salesChild,
     ]);
+  });
+
+  it('keeps Sales and Purchase side by side before return and custom types', () => {
+    const types: InvoiceVoucherType[] = [
+      { id: 4, code: 'PR', entry_template: 'invoice' },
+      { id: 5, code: 'CUSTOM', entry_template: 'invoice' },
+      { id: 2, code: 'SR', entry_template: 'invoice' },
+      { id: 3, code: 'PUR', entry_template: 'invoice' },
+      { id: 1, code: 'SV', entry_template: 'invoice' },
+    ];
+
+    expect(sortInvoiceVoucherTypesForDisplay(types).map((type) => type.code)).toEqual([
+      'SV',
+      'PUR',
+      'SR',
+      'PR',
+      'CUSTOM',
+    ]);
+    expect(types.map((type) => type.code)).toEqual(['PR', 'CUSTOM', 'SR', 'PUR', 'SV']);
   });
 });
 

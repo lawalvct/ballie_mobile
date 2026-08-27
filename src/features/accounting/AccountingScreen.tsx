@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { Building2, FileBarChart, Plus, ReceiptText, WalletCards } from 'lucide-react-native';
+import { Building2, FileBarChart, FileText, Plus, ReceiptText, WalletCards } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   Animated,
@@ -116,7 +116,8 @@ export function AccountingScreen() {
 
   const items: ActionItem[] = [
     { label: 'Invoices', caption: 'Sales documents and balances', icon: ReceiptText, href: '/documents/invoices' as Href },
-    { label: 'Accounts', caption: 'Cached ledger account reference', icon: Building2, href: '/records/ledger_accounts' as Href },
+    { label: 'Vouchers', caption: 'Journal, payment, receipt and contra entries', icon: FileText, href: '/accounting/vouchers' as Href, color: colors.secondary, soft: colors.secondarySoft },
+    { label: 'Accounts', caption: 'Chart of accounts and ledger balances', icon: Building2, href: '/accounting/accounts' as Href },
     { label: 'Reports', caption: 'Timestamped business snapshots', icon: FileBarChart, href: '/reports' as Href },
     { label: 'Sync centre', caption: 'Pending work and conflicts', icon: WalletCards, href: '/sync-center' as Href },
   ];

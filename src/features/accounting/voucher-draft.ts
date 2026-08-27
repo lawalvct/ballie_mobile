@@ -6,6 +6,12 @@ export type VoucherDraftEntry = {
   particulars: string;
 };
 
+export type VoucherSaveIntent = 'draft' | 'post' | 'post-new';
+
+export function voucherApiActionForIntent(intent: VoucherSaveIntent): 'save' | 'save_and_post' {
+  return intent === 'draft' ? 'save' : 'save_and_post';
+}
+
 export function voucherDraftTotals(entries: VoucherDraftEntry[]) {
   const debit = entries.reduce((sum, entry) => sum + Number(entry.debit || 0), 0);
   const credit = entries.reduce((sum, entry) => sum + Number(entry.credit || 0), 0);

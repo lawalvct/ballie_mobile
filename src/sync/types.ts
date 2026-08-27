@@ -75,3 +75,28 @@ export type PushData = {
   conflict_count: number;
   failed_count: number;
 };
+
+/**
+ * PHP's json_encode() emits a gapped integer-keyed array as an object rather
+ * than a JSON array (e.g. array_unique() without array_values()). Normalising
+ * here keeps list fields iterable no matter which server build answered.
+ */
+export function toStringList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
+  if (value && typeof value === 'object') return Object.values(value).filter((item): item is string => typeof item === 'string');
+  return [];
+}
+
+export function normalizeBootstrap<T extends BootstrapData | null | undefined>(bootstrap: T): T {
+  if (!bootstrap) return bootstrap;
+  return {
+    ...bootstrap,
+    tenant: { ...bootstrap.tenant, enabled_modules: toStringList(bootstrap.tenant?.enabled_modules) },
+    permissions: toStringList(bootstrap.permissions),
+    sync: {
+      ...bootstrap.sync,
+      pullable_tables: toStringList(bootstrap.sync?.pullable_tables),
+      pushable_tables: toStringList(bootstrap.sync?.pushable_tables),
+    },
+  };
+}
