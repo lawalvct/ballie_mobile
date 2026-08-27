@@ -118,7 +118,12 @@ export function AccountingScreen() {
     { label: 'Invoices', caption: 'Sales documents and balances', icon: ReceiptText, href: '/documents/invoices' as Href },
     { label: 'Vouchers', caption: 'Journal, payment, receipt and contra entries', icon: FileText, href: '/accounting/vouchers' as Href, color: colors.secondary, soft: colors.secondarySoft },
     { label: 'Accounts', caption: 'Chart of accounts and ledger balances', icon: Building2, href: '/accounting/accounts' as Href },
-    { label: 'Reports', caption: 'Timestamped business snapshots', icon: FileBarChart, href: '/reports' as Href },
+    {
+      label: 'Financial reports',
+      caption: 'Profit or loss, financial position, cash flows and trial balance',
+      icon: FileBarChart,
+      href: { pathname: '/reports', params: { module: 'financial' } } as Href,
+    },
     { label: 'Sync centre', caption: 'Pending work and conflicts', icon: WalletCards, href: '/sync-center' as Href },
   ];
   const stats = [
