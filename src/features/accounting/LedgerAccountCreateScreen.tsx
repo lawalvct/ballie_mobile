@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Screen } from '@/components/ui/Screen';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
 
@@ -45,6 +46,7 @@ function suggestedCode(type: LedgerAccountType, codes: string[]): string {
 export function LedgerAccountCreateScreen() {
   const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
+  const sync = useSyncStore((state) => state.sync);
   const queryClient = useQueryClient();
   const [code, setCode] = useState('');
   const [codeEdited, setCodeEdited] = useState(false);
@@ -119,6 +121,8 @@ export function LedgerAccountCreateScreen() {
         is_active: isActive,
       });
       await queryClient.invalidateQueries({ queryKey: ['ledger-accounts', session.tenant.slug] });
+      await sync();
+      await queryClient.invalidateQueries({ queryKey: ['cached-ledger-accounts'] });
       Alert.alert('Account created', result.message, [{
         text: 'View account',
         onPress: () => router.replace(`/accounting/accounts?id=${encodeURIComponent(String(result.ledgerAccount.id))}` as Href),

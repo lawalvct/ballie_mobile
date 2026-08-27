@@ -86,7 +86,8 @@ describe('offline A4 invoice PDF service', () => {
     expect(A4_PAGE_HEIGHT).toBe(842);
   });
 
-  it('generates and names a local A4 PDF without using the network', async () => {
+  it('generates and names a local A4 PDF without using the network on iOS', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     await expect(
       generateOfflineInvoicePdf({
         html: '<html>Invoice</html>',
@@ -177,6 +178,44 @@ describe('offline A4 invoice PDF service', () => {
     expect(writeSafFileAsync).toHaveBeenCalledWith(
       'content://downloads/Invoice-42.pdf',
       'encoded-pdf',
+      { encoding: 'base64' },
+    );
+  });
+
+  it('saves generated Android PDF content without re-reading the temporary cache file', async () => {
+    printToFileAsync.mockResolvedValueOnce({
+      uri: 'file:///cache/Print/random.pdf',
+      numberOfPages: 2,
+      base64: 'base64-from-print',
+    });
+    const pdf = await generateOfflineInvoicePdf({
+      html: '<html>Invoice</html>',
+      fileName: 'Invoice 42.pdf',
+    });
+
+    expect(pdf).toEqual({
+      uri: 'file:///cache/Print/random.pdf',
+      fileName: 'Invoice-42.pdf',
+      numberOfPages: 2,
+      base64: 'base64-from-print',
+    });
+    expect(printToFileAsync).toHaveBeenCalledWith({
+      html: '<html>Invoice</html>',
+      width: 595,
+      height: 842,
+      base64: true,
+    });
+    expect(FileSystem.copyAsync).not.toHaveBeenCalled();
+
+    await expect(saveOfflineInvoicePdf(pdf)).resolves.toEqual({
+      status: 'saved',
+      uri: 'content://downloads/Invoice-42.pdf',
+    });
+
+    expect(readAsStringAsync).not.toHaveBeenCalled();
+    expect(writeSafFileAsync).toHaveBeenCalledWith(
+      'content://downloads/Invoice-42.pdf',
+      'base64-from-print',
       { encoding: 'base64' },
     );
   });

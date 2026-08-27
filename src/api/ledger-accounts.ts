@@ -22,6 +22,9 @@ export type LedgerAccount = {
   parent?: { id: number; code: string; name: string } | null;
   opening_balance: number | string;
   opening_balance_date?: string | null;
+  opening_balance_voucher_id?: number | null;
+  balance_type?: 'dr' | 'cr' | null;
+  last_transaction_date?: string | null;
   current_balance: number | string;
   description?: string | null;
   address?: string | null;

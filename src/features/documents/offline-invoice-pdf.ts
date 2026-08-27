@@ -18,6 +18,7 @@ export type OfflineInvoicePdf = {
   uri: string;
   fileName: string;
   numberOfPages: number;
+  base64?: string;
 };
 
 export type SaveOfflineInvoicePdfResult =
@@ -115,10 +116,20 @@ export async function generateOfflineInvoicePdf(
     html: input.html,
     width: A4_PAGE_WIDTH,
     height: A4_PAGE_HEIGHT,
+    ...(Platform.OS === 'android' ? { base64: true } : {}),
   });
 
-  if (!FileSystem.cacheDirectory) {
-    return { uri: generated.uri, fileName, numberOfPages: generated.numberOfPages };
+  const pdf = {
+    fileName,
+    numberOfPages: generated.numberOfPages,
+    ...(generated.base64 ? { base64: generated.base64 } : {}),
+  };
+
+  // Android can save from the Base64 returned by expo-print and can share the
+  // original print URI directly. Avoiding a second cache file also avoids OEM
+  // filesystem implementations that make the copied URI temporarily unreadable.
+  if (Platform.OS === 'android' || !FileSystem.cacheDirectory) {
+    return { uri: generated.uri, ...pdf };
   }
 
   const namedUri = `${FileSystem.cacheDirectory}${fileName}`;
@@ -128,7 +139,7 @@ export async function generateOfflineInvoicePdf(
     await cleanupOfflineInvoicePdfCacheUri(generated.uri);
   }
 
-  return { uri: namedUri, fileName, numberOfPages: generated.numberOfPages };
+  return { uri: namedUri, ...pdf };
 }
 
 export async function shareOfflineInvoicePdf(input: {
@@ -151,6 +162,7 @@ export async function shareOfflineInvoicePdf(input: {
 export async function saveOfflineInvoicePdf(input: {
   uri: string;
   fileName: string;
+  base64?: string;
 }): Promise<SaveOfflineInvoicePdfResult> {
   requireLocalPdfUri(input.uri);
   const fileName = sanitizeInvoicePdfFileName(input.fileName);
@@ -161,9 +173,11 @@ export async function saveOfflineInvoicePdf(input: {
       return { status: 'cancelled', uri: null };
     }
 
-    const base64 = await FileSystem.readAsStringAsync(input.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
+    const base64 =
+      input.base64 ||
+      (await FileSystem.readAsStringAsync(input.uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      }));
     const storageName = fileName.replace(/\.pdf$/i, '');
     const destinationUri = await FileSystem.StorageAccessFramework.createFileAsync(
       permission.directoryUri,

@@ -97,6 +97,8 @@ const definitions: ScreenDefinition[] = [
       component('LedgerAccountCreateScreen', 'src/features/accounting/LedgerAccountCreateScreen.tsx'),
       component('LedgerStatementScreen', 'src/features/accounting/LedgerStatementScreen.tsx'),
       component('ledger-statement-document', 'src/features/accounting/ledger-statement-document.ts'),
+      component('LedgerOfflineNotice', 'src/features/accounting/LedgerOfflineNotice.tsx'),
+      component('ledger-account-offline', 'src/features/accounting/ledger-account-offline.ts'),
       ui.screen, ui.header, ui.field, ui.button,
     ],
   },

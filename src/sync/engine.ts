@@ -2,7 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 
 import { env } from '@/config/env';
 import { getDatabase } from '@/database';
-import { saveMeta } from '@/database/repository';
+import { loadMeta, saveMeta } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { cacheCompanyLogoForOffline } from '@/storage/company-logo-cache';
 import { getCachedSession } from '@/storage/session-vault';
@@ -20,7 +20,7 @@ type OutboxRow = {
 };
 
 let activeSync: Promise<BootstrapData | null> | null = null;
-const SUPPORTED_SYNC_SCHEMA_VERSION = 3;
+const SUPPORTED_SYNC_SCHEMA_VERSION = 4;
 
 export function runFullSync(): Promise<BootstrapData | null> {
   activeSync ??= performSync().finally(() => { activeSync = null; });
@@ -40,6 +40,7 @@ async function performSync(): Promise<BootstrapData | null> {
   const db = await getDatabase();
 
   await registerDevice(tenantSlug, deviceUuid, scopeKey);
+  const cachedBootstrap = await loadMeta<BootstrapData>(scopeKey, 'bootstrap');
   const bootstrap = await getBootstrap(tenantSlug);
   // Older API deployments did not include the logo in bootstrap. Fetch the
   // dedicated branding payload as a compatibility fallback for tenant owners.
@@ -54,6 +55,12 @@ async function performSync(): Promise<BootstrapData | null> {
   });
   if (bootstrap.sync.schema_version > SUPPORTED_SYNC_SCHEMA_VERSION) {
     throw new Error('This Ballie Mobile version is no longer compatible with the server. Please update the app before syncing.');
+  }
+  if (cachedBootstrap && cachedBootstrap.sync.schema_version !== bootstrap.sync.schema_version) {
+    // A sync-contract change can add fields to an otherwise unchanged server
+    // record. Resetting cursors forces a full, non-destructive refresh while
+    // the previous device cache remains available until each table is replaced.
+    await db.runAsync('DELETE FROM sync_state_v2 WHERE scope_key = ?', scopeKey);
   }
   await saveMeta(scopeKey, 'bootstrap', bootstrap);
   await cacheCompanyLogoForOffline({

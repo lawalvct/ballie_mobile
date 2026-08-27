@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, BookOpen, RefreshCw } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,11 +13,13 @@ import {
 } from 'react-native';
 
 import { getApiErrorMessage } from '@/api/client';
-import { fetchLedgerStatement } from '@/api/ledger-accounts';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
 import { Screen } from '@/components/ui/Screen';
+import { sessionScopeKey } from '@/database/scope';
+import { loadCachedLedgerStatement } from '@/features/accounting/ledger-account-offline';
+import { LedgerOfflineNotice } from '@/features/accounting/LedgerOfflineNotice';
 import {
   cleanupOfflineInvoicePdfCacheUri,
   generateOfflineInvoicePdf,
@@ -67,6 +69,9 @@ export function LedgerStatementScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const session = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
+  const sync = useSyncStore((state) => state.sync);
+  const syncStatus = useSyncStore((state) => state.status);
+  const scopeKey = session ? sessionScopeKey(session) : null;
   const currency =
     bootstrap?.tenant.currency?.symbol ?? bootstrap?.tenant.currency?.code ?? '\u20A6';
   const tenantName = bootstrap?.tenant.name ?? session?.tenant.name ?? 'Ballie';
@@ -97,17 +102,36 @@ export function LedgerStatementScreen() {
 
   const statementQuery = useQuery({
     queryKey: [
-      'ledger-statement',
-      session?.tenant.slug,
+      'cached-ledger-statement',
+      scopeKey,
       accountId,
       appliedRange.fromDate,
       appliedRange.toDate,
     ],
-    queryFn: () => fetchLedgerStatement(session!.tenant.slug, accountId, appliedRange),
-    enabled: Boolean(session && validAccountId),
+    queryFn: () => loadCachedLedgerStatement(scopeKey!, accountId, appliedRange),
+    enabled: Boolean(scopeKey && validAccountId),
   });
+  const { refetch } = statementQuery;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+  useEffect(
+    () =>
+      useSyncStore.subscribe((state, previous) => {
+        if (previous.status === 'syncing' && state.status !== 'syncing') void refetch();
+      }),
+    [refetch],
+  );
 
-  const statement = statementQuery.data;
+  const refresh = useCallback(async () => {
+    await sync();
+    await refetch();
+  }, [refetch, sync]);
+
+  const cached = statementQuery.data;
+  const statement = cached?.data;
   const account = statement?.ledger_account;
   const money = (value: number | string | undefined) =>
     `${currency}${Math.abs(numericAmount(value)).toLocaleString(undefined, {
@@ -172,8 +196,10 @@ export function LedgerStatementScreen() {
       refreshControl={
         validAccountId ? (
           <RefreshControl
-            refreshing={statementQuery.isRefetching && !statementQuery.isLoading}
-            onRefresh={() => void statementQuery.refetch()}
+            refreshing={
+              syncStatus === 'syncing' || (statementQuery.isRefetching && !statementQuery.isLoading)
+            }
+            onRefresh={() => void refresh()}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -185,6 +211,13 @@ export function LedgerStatementScreen() {
         title="Ledger statement"
         subtitle={account ? `${account.code} · ${account.name}` : 'Posted account activity'}
       />
+
+      {validAccountId ? (
+        <LedgerOfflineNotice
+          ready={cached?.ready === true}
+          lastSyncedAt={cached?.lastSyncedAt ?? null}
+        />
+      ) : null}
 
       {!validAccountId ? (
         <View style={styles.errorCard}>
@@ -253,15 +286,36 @@ export function LedgerStatementScreen() {
           ) : statementQuery.isError ? (
             <View style={styles.errorCard}>
               <AlertCircle size={30} color={colors.danger} />
-              <Text style={styles.errorTitle}>Statement could not be loaded</Text>
-              <Text style={styles.errorText}>{getApiErrorMessage(statementQuery.error)}</Text>
+              <Text style={styles.errorTitle}>Saved statement could not be read</Text>
+              <Text style={styles.errorText}>
+                {statementQuery.error instanceof Error
+                  ? statementQuery.error.message
+                  : 'Try reopening the screen.'}
+              </Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void statementQuery.refetch()}
+                onPress={() => void refresh()}
                 style={styles.retry}
               >
                 <RefreshCw size={17} color={colors.white} />
                 <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            </View>
+          ) : !cached?.ready ? (
+            <View style={styles.errorCard}>
+              <BookOpen size={30} color={colors.inkMuted} />
+              <Text style={styles.errorTitle}>Statement not saved yet</Text>
+              <Text style={styles.errorText}>
+                Connect and sync once to save posted vouchers and ledger entries for offline
+                statements.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void refresh()}
+                style={styles.retry}
+              >
+                <RefreshCw size={17} color={colors.white} />
+                <Text style={styles.retryText}>Sync statement</Text>
               </Pressable>
             </View>
           ) : statement ? (
@@ -388,7 +442,15 @@ export function LedgerStatementScreen() {
                 </View>
               )}
             </>
-          ) : null}
+          ) : (
+            <View style={styles.errorCard}>
+              <BookOpen size={30} color={colors.inkMuted} />
+              <Text style={styles.errorTitle}>Account not found</Text>
+              <Text style={styles.errorText}>
+                This ledger account may have been removed since the last sync.
+              </Text>
+            </View>
+          )}
         </>
       )}
     </Screen>

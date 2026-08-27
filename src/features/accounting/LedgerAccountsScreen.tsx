@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href, useFocusEffect } from 'expo-router';
 import { AlertCircle, BookOpen, ChevronRight, Plus, RefreshCw, Search } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,10 +14,12 @@ import {
   View,
 } from 'react-native';
 
-import { getApiErrorMessage } from '@/api/client';
-import { fetchLedgerAccounts, type LedgerAccount, type LedgerAccountType } from '@/api/ledger-accounts';
+import type { LedgerAccount, LedgerAccountType } from '@/api/ledger-accounts';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Screen } from '@/components/ui/Screen';
+import { sessionScopeKey } from '@/database/scope';
+import { loadCachedLedgerAccounts } from '@/features/accounting/ledger-account-offline';
+import { LedgerOfflineNotice } from '@/features/accounting/LedgerOfflineNotice';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -47,27 +49,39 @@ export function LedgerAccountsScreen() {
   const { colors, styles } = useThemedStyles(createStyles);
   const session = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
+  const sync = useSyncStore((state) => state.sync);
+  const syncStatus = useSyncStore((state) => state.status);
+  const scopeKey = session ? sessionScopeKey(session) : null;
   const currency = bootstrap?.tenant.currency?.symbol ?? bootstrap?.tenant.currency?.code ?? '\u20A6';
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
-  const hasFocused = useRef(false);
 
   const accountsQuery = useQuery({
-    queryKey: ['ledger-accounts', session?.tenant.slug],
-    queryFn: () => fetchLedgerAccounts(session!.tenant.slug),
-    enabled: Boolean(session),
+    queryKey: ['cached-ledger-accounts', scopeKey],
+    queryFn: () => loadCachedLedgerAccounts(scopeKey!),
+    enabled: Boolean(scopeKey),
   });
   const { refetch } = accountsQuery;
 
   useFocusEffect(useCallback(() => {
-    if (hasFocused.current) void refetch();
-    hasFocused.current = true;
+    void refetch();
   }, [refetch]));
+  useEffect(() => useSyncStore.subscribe((state, previous) => {
+    if (previous.status === 'syncing' && state.status !== 'syncing') void refetch();
+  }), [refetch]);
+
+  const refresh = useCallback(async () => {
+    await sync();
+    await refetch();
+  }, [refetch, sync]);
+
+  const cached = accountsQuery.data;
+  const accountsData = cached?.data;
 
   const accounts = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
-    return (accountsQuery.data?.ledger_accounts ?? []).filter((account) => {
+    return (accountsData?.ledger_accounts ?? []).filter((account) => {
       if (typeFilter !== 'all' && account.account_type !== typeFilter) return false;
       if (statusFilter === 'active' && !account.is_active) return false;
       if (statusFilter === 'inactive' && account.is_active) return false;
@@ -78,9 +92,9 @@ export function LedgerAccountsScreen() {
         .toLocaleLowerCase()
         .includes(needle);
     });
-  }, [accountsQuery.data?.ledger_accounts, search, statusFilter, typeFilter]);
+  }, [accountsData?.ledger_accounts, search, statusFilter, typeFilter]);
 
-  const statistics = accountsQuery.data?.statistics;
+  const statistics = accountsData?.statistics;
   const hasFilters = Boolean(search.trim()) || typeFilter !== 'all' || statusFilter !== 'active';
   const money = (value: number | string | undefined) => `${currency}${Math.abs(amount(value)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -93,10 +107,12 @@ export function LedgerAccountsScreen() {
         action={<Pressable accessibilityLabel="Create ledger account" onPress={() => router.push('/accounting/accounts?mode=create' as Href)} style={styles.add}><Plus size={22} color={colors.white} /></Pressable>}
       />
 
+      <LedgerOfflineNotice ready={cached?.ready === true} lastSyncedAt={cached?.lastSyncedAt ?? null} />
+
       {accountsQuery.isError ? (
         <View style={styles.errorNotice}>
           <AlertCircle size={19} color={colors.danger} />
-          <View style={styles.flex}><Text style={styles.errorTitle}>Accounts could not be loaded</Text><Text style={styles.errorText}>{getApiErrorMessage(accountsQuery.error)}</Text></View>
+          <View style={styles.flex}><Text style={styles.errorTitle}>Saved accounts could not be read</Text><Text style={styles.errorText}>{accountsQuery.error instanceof Error ? accountsQuery.error.message : 'Try reopening the screen.'}</Text></View>
           <Pressable accessibilityLabel="Retry loading accounts" hitSlop={10} onPress={() => void refetch()}><RefreshCw size={19} color={colors.primary} /></Pressable>
         </View>
       ) : null}
@@ -122,7 +138,7 @@ export function LedgerAccountsScreen() {
         {(['active', 'inactive', 'all'] as StatusFilter[]).map((status) => <Pressable key={status} onPress={() => setStatusFilter(status)} style={[styles.filter, statusFilter === status && styles.filterSelected]}><Text style={[styles.filterText, statusFilter === status && styles.filterTextSelected]}>{status === 'all' ? 'All statuses' : status.charAt(0).toUpperCase() + status.slice(1)}</Text></Pressable>)}
       </View>
 
-      <View style={styles.resultsHeader}><Text style={styles.resultsTitle}>{accounts.length} account{accounts.length === 1 ? '' : 's'}</Text>{accountsQuery.isFetching && !accountsQuery.isLoading ? <Text style={styles.refreshing}>Refreshing...</Text> : null}</View>
+      <View style={styles.resultsHeader}><Text style={styles.resultsTitle}>{accounts.length} account{accounts.length === 1 ? '' : 's'}</Text>{syncStatus === 'syncing' || (accountsQuery.isFetching && !accountsQuery.isLoading) ? <Text style={styles.refreshing}>Refreshing...</Text> : null}</View>
     </View>
   );
 
@@ -133,7 +149,7 @@ export function LedgerAccountsScreen() {
         keyExtractor={(account) => String(account.id)}
         contentContainerStyle={accounts.length ? styles.list : styles.emptyList}
         ListHeaderComponent={listHeader}
-        refreshControl={<RefreshControl refreshing={accountsQuery.isRefetching && !accountsQuery.isLoading} onRefresh={() => void refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={syncStatus === 'syncing' || (accountsQuery.isRefetching && !accountsQuery.isLoading)} onRefresh={() => void refresh()} tintColor={colors.primary} colors={[colors.primary]} />}
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
@@ -150,7 +166,7 @@ export function LedgerAccountsScreen() {
             <ChevronRight size={17} color={colors.inkMuted} />
           </Pressable>
         )}
-        ListEmptyComponent={accountsQuery.isLoading ? <View style={styles.empty}><ActivityIndicator size="large" color={colors.primary} /><Text style={styles.emptyText}>Loading chart of accounts...</Text></View> : <View style={styles.empty}><BookOpen size={38} color={colors.primary} /><Text style={styles.emptyTitle}>{hasFilters ? 'No matching accounts' : 'No ledger accounts yet'}</Text><Text style={styles.emptyText}>{hasFilters ? 'Try clearing the search or filters.' : 'Create an account to start building your chart of accounts.'}</Text></View>}
+        ListEmptyComponent={accountsQuery.isLoading ? <View style={styles.empty}><ActivityIndicator size="large" color={colors.primary} /><Text style={styles.emptyText}>Reading saved accounts...</Text></View> : <View style={styles.empty}><BookOpen size={38} color={colors.primary} /><Text style={styles.emptyTitle}>{hasFilters ? 'No matching accounts' : cached?.ready ? 'No ledger accounts yet' : 'No accounts saved yet'}</Text><Text style={styles.emptyText}>{hasFilters ? 'Try clearing the search or filters.' : cached?.ready ? 'Create an account to start building your chart of accounts.' : 'Connect and sync once to make the chart of accounts available offline.'}</Text></View>}
       />
     </Screen>
   );
