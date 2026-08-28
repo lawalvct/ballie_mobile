@@ -2,9 +2,15 @@ import { apiClient, tenantApiPath } from '@/api/client';
 import type { ApiEnvelope } from '@/types/api';
 
 export type DashboardSummary = {
-  total_revenue?: number; monthly_revenue: number; revenue_growth: number; monthly_expenses: number;
-  monthly_purchase: number; net_profit: number; total_sales_count: number;
-  total_customers: number; total_products: number;
+  total_revenue?: number;
+  monthly_revenue: number;
+  revenue_growth: number;
+  monthly_expenses: number;
+  monthly_purchase: number;
+  net_profit: number;
+  total_sales_count: number;
+  total_customers: number;
+  total_products: number;
 };
 export type DashboardBalances = { cash_balance: number; receivables: number; payables: number };
 export type DashboardTransaction = {
@@ -16,10 +22,16 @@ export type DashboardTransaction = {
   date: string | null;
   narration: string | null;
 };
+export type DashboardDailyRevenue = {
+  date: string;
+  date_iso: string;
+  amount: number;
+};
 export type DashboardSnapshot = {
   summary: DashboardSummary;
   balances: DashboardBalances;
   transactions: DashboardTransaction[];
+  dailyRevenue?: DashboardDailyRevenue[];
   generatedAt: string;
 };
 
@@ -28,10 +40,17 @@ type DashboardIndexData = {
 };
 
 export async function fetchDashboard(tenantSlug: string): Promise<DashboardSnapshot> {
-  const [summary, balances, transactions] = await Promise.all([
+  const [summary, balances, transactions, dailyRevenue] = await Promise.all([
     apiClient.get<ApiEnvelope<DashboardSummary>>(tenantApiPath(tenantSlug, 'dashboard/summary')),
     apiClient.get<ApiEnvelope<DashboardBalances>>(tenantApiPath(tenantSlug, 'dashboard/balances')),
-    apiClient.get<ApiEnvelope<{ transactions: DashboardTransaction[] }>>(tenantApiPath(tenantSlug, 'dashboard/recent-transactions?limit=5')),
+    apiClient.get<ApiEnvelope<{ transactions: DashboardTransaction[] }>>(
+      tenantApiPath(tenantSlug, 'dashboard/recent-transactions?limit=5'),
+    ),
+    apiClient
+      .get<ApiEnvelope<{ daily_revenue: DashboardDailyRevenue[] }>>(
+        tenantApiPath(tenantSlug, 'dashboard/daily-revenue?days=31'),
+      )
+      .catch(() => null),
   ]);
   let summaryData = summary.data.data;
 
@@ -55,6 +74,7 @@ export async function fetchDashboard(tenantSlug: string): Promise<DashboardSnaps
     summary: summaryData,
     balances: balances.data.data,
     transactions: transactions.data.data.transactions,
+    dailyRevenue: dailyRevenue?.data.data.daily_revenue,
     generatedAt: new Date().toISOString(),
   };
 }

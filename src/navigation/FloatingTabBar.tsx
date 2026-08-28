@@ -15,9 +15,9 @@ export function FloatingTabBarBackground({ bottomPadding }: FloatingTabBarBackgr
   const isLight = colors.surface === '#FFFFFF';
   const surfaceGradient = isLight
     ? ([
-        'rgba(255, 255, 255, 0.97)',
-        'rgba(253, 252, 255, 0.95)',
-        'rgba(247, 252, 255, 0.94)',
+        'rgba(252, 252, 254, 0.98)',
+        'rgba(249, 249, 252, 0.96)',
+        'rgba(249, 250, 252, 0.95)',
       ] as const)
     : (['rgba(24, 32, 51, 0.97)', 'rgba(25, 31, 51, 0.96)', 'rgba(15, 27, 43, 0.95)'] as const);
 
@@ -30,7 +30,7 @@ export function FloatingTabBarBackground({ bottomPadding }: FloatingTabBarBackgr
         style={styles.dockGlow}
       />
       <LinearGradient
-        colors={['rgba(109, 59, 245, 0.7)', colors.primarySoft, 'rgba(83, 214, 238, 0.78)']}
+        colors={['rgba(109, 59, 245, 0.42)', colors.border, 'rgba(83, 214, 238, 0.45)']}
         end={{ x: 1, y: 0.5 }}
         locations={[0, 0.52, 1]}
         start={{ x: 0, y: 0.5 }}
@@ -61,7 +61,7 @@ export function FloatingTabIcon({ focused, icon: Icon }: FloatingTabIconProps) {
   if (!focused) {
     return (
       <View style={styles.inactiveIcon}>
-        <Icon color={colors.ink} size={22} strokeWidth={2.15} />
+        <Icon color={colors.ink} size={20} strokeWidth={2.15} />
       </View>
     );
   }
@@ -75,7 +75,7 @@ export function FloatingTabIcon({ focused, icon: Icon }: FloatingTabIconProps) {
         style={styles.activeIconSurface}
       >
         <View pointerEvents="none" style={styles.activeIconHighlight} />
-        <Icon color={colors.white} size={23} strokeWidth={2.65} />
+        <Icon color={colors.white} size={21} strokeWidth={2.65} />
       </LinearGradient>
     </View>
   );
@@ -97,9 +97,26 @@ export function FloatingTabLabel({ color, label }: FloatingTabLabelProps) {
 }
 
 export function FloatingTabSelectionIsland() {
-  const { styles } = useThemedStyles(createStyles);
+  const { colors, styles } = useThemedStyles(createStyles);
+  const isLight = colors.surface === '#FFFFFF';
+  const selectionGradient = isLight
+    ? ([
+        'rgba(235, 229, 250, 0.98)',
+        'rgba(243, 239, 252, 0.94)',
+        'rgba(252, 252, 255, 0.84)',
+      ] as const)
+    : (['rgba(41, 32, 68, 0.98)', 'rgba(35, 31, 58, 0.96)', 'rgba(24, 32, 51, 0.88)'] as const);
 
-  return <View pointerEvents="none" style={styles.selectionIsland} />;
+  return (
+    <LinearGradient
+      colors={selectionGradient}
+      end={{ x: 1, y: 0.5 }}
+      locations={[0, 0.68, 1]}
+      pointerEvents="none"
+      start={{ x: 0, y: 0.5 }}
+      style={styles.selectionIsland}
+    />
+  );
 }
 
 const createStyles = (colors: ThemeColors) =>
@@ -107,34 +124,34 @@ const createStyles = (colors: ThemeColors) =>
     backgroundFrame: {
       position: 'absolute',
       top: 12,
-      right: 14,
-      left: 14,
+      right: 16,
+      left: 16,
       shadowColor: colors.black,
-      shadowOffset: { width: 0, height: 9 },
-      shadowOpacity: 0.13,
-      shadowRadius: 20,
-      elevation: 11,
-      borderRadius: 39,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.09,
+      shadowRadius: 14,
+      elevation: 6,
+      borderRadius: 34,
       backgroundColor: colors.surface,
     },
     dockGlow: {
       position: 'absolute',
-      top: -4,
-      right: -4,
-      bottom: -4,
-      left: -4,
-      borderRadius: 42,
-      opacity: 0.68,
+      top: -2,
+      right: -2,
+      bottom: -2,
+      left: -2,
+      borderRadius: 36,
+      opacity: 0.28,
     },
     dockBorder: {
       flex: 1,
       padding: 1,
-      borderRadius: 39,
+      borderRadius: 34,
     },
     dockSurface: {
       flex: 1,
       overflow: 'hidden',
-      borderRadius: 37.5,
+      borderRadius: 33,
     },
     dockHighlight: {
       position: 'absolute',
@@ -146,15 +163,15 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: 'rgba(255, 255, 255, 0.88)',
     },
     activeIconShadow: {
-      width: 48,
-      height: 48,
-      borderRadius: 17,
+      width: 40,
+      height: 40,
+      borderRadius: 14,
       shadowColor: colors.primaryDark,
       shadowOffset: { width: 0, height: 7 },
-      shadowOpacity: 0.36,
-      shadowRadius: 11,
-      elevation: 9,
-      transform: [{ translateY: -10 }],
+      shadowOpacity: 0.26,
+      shadowRadius: 8,
+      elevation: 6,
+      transform: [{ translateY: -12 }],
     },
     activeIconSurface: {
       flex: 1,
@@ -163,13 +180,13 @@ const createStyles = (colors: ThemeColors) =>
       overflow: 'hidden',
       borderWidth: 1,
       borderColor: 'rgba(255, 255, 255, 0.38)',
-      borderRadius: 17,
+      borderRadius: 14,
     },
     activeIconHighlight: {
       position: 'absolute',
       top: 1,
-      right: 7,
-      left: 7,
+      right: 6,
+      left: 6,
       height: 1,
       borderRadius: 999,
       backgroundColor: 'rgba(255, 255, 255, 0.58)',
@@ -184,24 +201,19 @@ const createStyles = (colors: ThemeColors) =>
     tabLabel: {
       maxWidth: '100%',
       marginTop: -1,
-      fontSize: 11,
+      fontSize: 10.5,
       fontWeight: '700',
       textAlign: 'center',
     },
     selectionIsland: {
       position: 'absolute',
-      top: -7,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      borderWidth: 1,
-      borderColor: 'rgba(109, 59, 245, 0.12)',
-      borderRadius: 32,
-      backgroundColor: colors.primarySoft,
-      shadowColor: colors.primaryDark,
-      shadowOffset: { width: 0, height: -2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 8,
-      elevation: 2,
+      top: -9,
+      right: 2,
+      bottom: -2,
+      left: -4,
+      borderTopWidth: 1,
+      borderLeftWidth: 1,
+      borderColor: 'rgba(109, 59, 245, 0.16)',
+      borderRadius: 34,
     },
   });
