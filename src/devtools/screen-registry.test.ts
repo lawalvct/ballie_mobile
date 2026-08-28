@@ -16,6 +16,17 @@ describe('development screen registry', () => {
     });
   });
 
+  it('uses CRM names for the relationship module route and implementation', () => {
+    const screen = resolveDevScreen('(tabs)/crm', '/crm');
+
+    expect(screen.name).toBe('CRM');
+    expect(screen.routeFile).toBe('src/app/(tabs)/crm.tsx');
+    expect(screen.screen).toEqual({
+      name: 'CrmScreen',
+      file: 'src/features/crm/CrmScreen.tsx',
+    });
+  });
+
   it('uses the current dynamic route value in the display name', () => {
     expect(resolveDevScreen('documents/[kind]', '/documents/sales-invoices').name)
       .toBe('Sales Invoices');

@@ -1,5 +1,6 @@
-export const TAB_BAR_CONTENT_HEIGHT = 60;
-export const TAB_BAR_MIN_BOTTOM_PADDING = 8;
+export const TAB_BAR_DOCK_HEIGHT = 82;
+export const TAB_BAR_TOP_GUTTER = 12;
+export const TAB_BAR_MIN_BOTTOM_PADDING = 10;
 
 export type TabBarMetrics = {
   height: number;
@@ -10,7 +11,10 @@ export function getTabBarMetrics(bottomInset: number): TabBarMetrics {
   const safeBottomInset = Number.isFinite(bottomInset) ? Math.max(0, bottomInset) : 0;
 
   return {
-    height: TAB_BAR_CONTENT_HEIGHT + safeBottomInset,
+    height:
+      TAB_BAR_DOCK_HEIGHT +
+      TAB_BAR_TOP_GUTTER +
+      Math.max(TAB_BAR_MIN_BOTTOM_PADDING, safeBottomInset),
     paddingBottom: Math.max(TAB_BAR_MIN_BOTTOM_PADDING, safeBottomInset),
   };
 }

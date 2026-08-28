@@ -73,10 +73,10 @@ const definitions: ScreenDefinition[] = [
     components: [ui.screen, ui.actionGrid],
   },
   {
-    routeKey: '(tabs)/sales',
+    routeKey: '(tabs)/crm',
     name: 'CRM',
-    routeFile: 'src/app/(tabs)/sales.tsx',
-    screen: component('SalesScreen', 'src/features/sales/SalesScreen.tsx'),
+    routeFile: 'src/app/(tabs)/crm.tsx',
+    screen: component('CrmScreen', 'src/features/crm/CrmScreen.tsx'),
     components: [ui.screen, ui.actionGrid],
   },
   {

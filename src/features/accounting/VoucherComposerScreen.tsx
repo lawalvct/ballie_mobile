@@ -115,12 +115,18 @@ const workflowTone = (colors: ThemeColors, key: VoucherWorkflowKey) => {
 
 export function VoucherComposerScreen() {
   const { colors, styles } = useThemedStyles(createStyles);
-  const params = useLocalSearchParams<{ accountId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    accountId?: string | string[];
+    workflow?: string | string[];
+  }>();
   const session = useAuthStore((state) => state.session);
   const sync = useSyncStore((state) => state.sync);
   const bootstrap = useSyncStore((state) => state.bootstrap);
   const currency = bootstrap?.tenant.currency?.symbol ?? bootstrap?.tenant.currency?.code ?? '₦';
-  const [selectedWorkflowKey, setSelectedWorkflowKey] = useState<VoucherWorkflowKey | null>(null);
+  const requestedWorkflow = routeValue(params.workflow) as VoucherWorkflowKey;
+  const initialRequestedWorkflow = ([...MAIN_VOUCHER_WORKFLOW_ORDER, 'other'] as VoucherWorkflowKey[])
+    .includes(requestedWorkflow) ? requestedWorkflow : null;
+  const [selectedWorkflowKey, setSelectedWorkflowKey] = useState<VoucherWorkflowKey | null>(initialRequestedWorkflow);
   const [voucherTypeId, setVoucherTypeId] = useState<number | null>(null);
   const [date, setDate] = useState('');
   const [reference, setReference] = useState('');

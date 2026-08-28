@@ -1,9 +1,17 @@
-import { Redirect, Tabs, useSegments } from 'expo-router';
+import { Redirect, useSegments } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { Calculator, Grid3X3, LayoutDashboard, UsersRound } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
-import { BackHandler, Platform, ToastAndroid } from 'react-native';
+import { BackHandler, Platform, Pressable, ToastAndroid } from 'react-native';
+import type { PressableProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  FloatingTabBarBackground,
+  FloatingTabIcon,
+  FloatingTabLabel,
+  FloatingTabSelectionIsland,
+} from '@/navigation/FloatingTabBar';
 import { getTabBarMetrics } from '@/navigation/tab-bar-metrics';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAppTheme } from '@/theme/use-theme';
@@ -40,46 +48,109 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      backBehavior="firstRoute"
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveBackgroundColor: 'transparent',
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: '#8A91A3',
+        tabBarAllowFontScaling: true,
+        tabBarBackground: () => (
+          <FloatingTabBarBackground bottomPadding={tabBarMetrics.paddingBottom} />
+        ),
+        tabBarButton: ({
+          children,
+          href: _href,
+          hoverEffect: _hoverEffect,
+          onPress,
+          pressOpacity: _pressOpacity,
+          ref: _ref,
+          style,
+          ...buttonProps
+        }) => {
+          const selected = buttonProps['aria-selected'] === true;
+
+          return (
+            <Pressable
+              {...buttonProps}
+              onPress={onPress as PressableProps['onPress']}
+              style={({ pressed }) => [
+                style,
+                {
+                  zIndex: selected ? 2 : 0,
+                  overflow: 'visible',
+                  borderRadius: 32,
+                  backgroundColor: 'transparent',
+                  opacity: pressed ? 0.86 : 1,
+                },
+              ]}
+            >
+              {selected ? <FloatingTabSelectionIsland /> : null}
+              {children}
+            </Pressable>
+          );
+        },
+        tabBarInactiveBackgroundColor: 'transparent',
+        tabBarInactiveTintColor: colors.inkMuted,
+        tabBarIconStyle: { width: 50, height: 48 },
+        tabBarItemStyle: {
+          minHeight: 76,
+          marginHorizontal: 2,
+          marginVertical: 3,
+          overflow: 'visible',
+          borderRadius: 32,
+        },
         tabBarStyle: {
           height: tabBarMetrics.height,
-          paddingTop: 8,
+          paddingTop: 12,
+          paddingRight: 18,
           paddingBottom: tabBarMetrics.paddingBottom,
-          borderTopColor: colors.border,
-          backgroundColor: colors.surface,
+          paddingLeft: 18,
+          borderTopWidth: 0,
+          backgroundColor: 'transparent',
+          shadowOpacity: 0,
+          elevation: 0,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Dashboard',
-          tabBarIcon: ({ color }) => <LayoutDashboard size={22} color={color} />,
+          tabBarAccessibilityLabel: 'Home tab',
+          tabBarButtonTestID: 'bottom-tab-home',
+          tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={LayoutDashboard} />,
+          tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="Home" />,
         }}
       />
       <Tabs.Screen
         name="accounting"
         options={{
           title: 'Accounting',
-          tabBarIcon: ({ color }) => <Calculator size={22} color={color} />,
+          tabBarAccessibilityLabel: 'Accounting tab',
+          tabBarButtonTestID: 'bottom-tab-accounting',
+          tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={Calculator} />,
+          tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="Accounting" />,
         }}
       />
       <Tabs.Screen
-        name="sales"
+        name="crm"
         options={{
           title: 'CRM',
-          tabBarIcon: ({ color }) => <UsersRound size={22} color={color} />,
+          tabBarAccessibilityLabel: 'CRM tab',
+          tabBarButtonTestID: 'bottom-tab-crm',
+          tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={UsersRound} />,
+          tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="CRM" />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: ({ color }) => <Grid3X3 size={22} color={color} />,
+          tabBarAccessibilityLabel: 'More tab',
+          tabBarButtonTestID: 'bottom-tab-more',
+          tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={Grid3X3} />,
+          tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="More" />,
         }}
       />
     </Tabs>

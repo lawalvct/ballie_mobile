@@ -94,7 +94,7 @@ export function PosReceiptScreen() {
     </View>
     <Button label="Share receipt" onPress={() => void Share.share({ title: `Receipt ${reference}`, message: receiptText })} />
     <Button label="Refresh sync status" variant="secondary" loading={refreshing} onPress={() => void refresh()} style={styles.secondaryButton} />
-    <Button label="Done" variant="secondary" onPress={() => router.push('/(tabs)/sales')} style={styles.secondaryButton} />
+    <Button label="Done" variant="secondary" onPress={() => router.push('/(tabs)/crm')} style={styles.secondaryButton} />
     <View style={styles.hint}><RefreshCw size={14} color={colors.inkMuted} /><Text style={styles.hintText}>If a manager needs to review a rejected sale, it will appear in Sync Centre.</Text><Share2 size={14} color={colors.inkMuted} /></View>
   </Screen>;
 }

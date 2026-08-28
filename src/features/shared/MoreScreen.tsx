@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import { Building2, ClipboardCheck, FileBarChart, Headphones, Layers3, LogOut, Package, RefreshCw, Ruler, Settings, ShieldCheck, ShoppingCart, Tags, UserCheck, Users } from 'lucide-react-native';
+import { Building2, ClipboardCheck, FileBarChart, Headphones, Layers3, LogOut, Package, RefreshCw, Ruler, Settings, ShieldCheck, Tags, UserCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -34,13 +34,11 @@ export function MoreScreen() {
   const pullable = new Set(bootstrap?.sync.pullable_tables ?? []);
   const modules = new Set(bootstrap?.tenant.enabled_modules ?? []);
   const items: ActionItem[] = [
-    ...(pullable.has('vendors') ? [{ label: 'Vendors', caption: 'Supplier records available offline', icon: Users, href: '/entities/vendors' as Href }] : []),
     ...(pullable.has('products') ? [{ label: 'Products & stock', caption: 'Catalogue, pricing and stock snapshots', icon: Package, href: '/entities/products' as Href, color: colors.orange, soft: colors.orangeSoft }] : []),
     ...(pullable.has('product_categories') ? [{ label: 'Categories', caption: 'Organise products', icon: Tags, href: '/entities/product_categories' as Href }] : []),
     ...(pullable.has('units') ? [{ label: 'Units', caption: 'Measurement reference data', icon: Ruler, href: '/entities/units' as Href }] : []),
     ...(pullable.has('stock_journal_entries') ? [{ label: 'Stock journal', caption: 'Offline adjustment and transfer drafts', icon: Layers3, href: '/stock-journal' as Href, color: colors.secondary, soft: colors.secondarySoft }] : []),
     ...(pullable.has('physical_stock_vouchers') ? [{ label: 'Physical stock', caption: 'Count stock offline for web review', icon: ClipboardCheck, href: '/physical-stock' as Href, color: colors.orange, soft: colors.orangeSoft }] : []),
-    ...(modules.has('pos') && pullable.has('sales') ? [{ label: 'Point of sale', caption: 'Sell from an open register session', icon: ShoppingCart, href: '/pos' as Href }] : []),
     ...(modules.has('payroll') ? [{ label: 'My attendance', caption: 'Secure clock-in and clock-out', icon: UserCheck, href: '/attendance' as Href, color: colors.secondary, soft: colors.secondarySoft }] : []),
     { label: 'Reports', caption: 'Cached, read-only business snapshots', icon: FileBarChart, href: '/reports' as Href },
     { label: 'Sync centre', caption: 'Pending work, failures and conflicts', icon: RefreshCw, href: '/sync-center' as Href, color: colors.warning, soft: colors.warningSoft },

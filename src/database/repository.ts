@@ -13,6 +13,12 @@ export type LocalRecord<T extends Record<string, unknown> = Record<string, unkno
   updatedAt: string | null;
 };
 
+export type RecordSummary = {
+  total: number;
+  active: number;
+  outstanding: number;
+};
+
 function searchable(data: Record<string, unknown>): string {
   return Object.values(data)
     .filter((value) => typeof value === 'string' || typeof value === 'number')
@@ -79,6 +85,32 @@ export async function countRecords(scopeKey: string, table: string): Promise<num
     scopeKey, table,
   );
   return Number(row?.total ?? 0);
+}
+
+export async function getRecordSummary(scopeKey: string, table: string): Promise<RecordSummary> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{
+    total: number;
+    active: number;
+    outstanding: number;
+  }>(
+    `SELECT
+       COUNT(*) AS total,
+       SUM(CASE
+         WHEN LOWER(COALESCE(json_extract(payload_json, '$.status'), 'active')) = 'active' THEN 1
+         ELSE 0
+       END) AS active,
+       SUM(CAST(COALESCE(json_extract(payload_json, '$.outstanding_balance'), 0) AS REAL)) AS outstanding
+     FROM sync_records_v2
+     WHERE scope_key = ? AND table_name = ?`,
+    scopeKey,
+    table,
+  );
+  return {
+    total: Number(row?.total ?? 0),
+    active: Number(row?.active ?? 0),
+    outstanding: Number(row?.outstanding ?? 0),
+  };
 }
 
 export async function saveOfflineRecord(input: {

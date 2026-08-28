@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { getDeviceUuid, registerDevice, savePushToken } from '@/sync/service';
 
 const allowedRoutes = new Set([
-  '/(tabs)', '/(tabs)/sales', '/(tabs)/accounting', '/(tabs)/more',
+  '/(tabs)', '/(tabs)/crm', '/(tabs)/accounting', '/(tabs)/more',
   '/sync-center', '/reports', '/attendance', '/pos', '/physical-stock',
 ]);
 
@@ -51,7 +51,8 @@ export function subscribeToNotificationResponses(): () => void {
     if (!Notifications || cancelled) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const route = response.notification.request.content.data?.route;
-      if (typeof route === 'string' && allowedRoutes.has(route)) router.push(route as Href);
+      const normalizedRoute = route === '/(tabs)/sales' ? '/(tabs)/crm' : route;
+      if (typeof normalizedRoute === 'string' && allowedRoutes.has(normalizedRoute)) router.push(normalizedRoute as Href);
     });
     removeSubscription = () => subscription.remove();
   });
