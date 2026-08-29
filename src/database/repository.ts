@@ -301,8 +301,12 @@ export async function getSyncCounts(scopeKey: string): Promise<{
     scopeKey,
   );
   return {
-    pending: Number(outbox?.pending ?? 0) + Number(media?.pending ?? 0) + Number(categoryMedia?.pending ?? 0),
-    failed: Number(outbox?.failed ?? 0) + Number(media?.failed ?? 0) + Number(categoryMedia?.failed ?? 0),
+    pending:
+      Number(outbox?.pending ?? 0) +
+      Number(media?.pending ?? 0) +
+      Number(categoryMedia?.pending ?? 0),
+    failed:
+      Number(outbox?.failed ?? 0) + Number(media?.failed ?? 0) + Number(categoryMedia?.failed ?? 0),
     conflicts: Number(conflict?.total ?? 0),
   };
 }
@@ -317,6 +321,81 @@ export type OutboxItem = {
   error: string | null;
   updatedAt: string;
 };
+
+export async function getOutboxItem(
+  scopeKey: string,
+  table: string,
+  syncUuid: string,
+): Promise<OutboxItem | null> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{
+    client_mutation_id: string;
+    table_name: string;
+    action: string;
+    sync_uuid: string;
+    status: string;
+    attempts: number;
+    last_error: string | null;
+    updated_at: string;
+  }>(
+    `SELECT client_mutation_id, table_name, action, sync_uuid, status, attempts,
+      last_error, updated_at
+     FROM outbox_v2
+     WHERE scope_key = ? AND table_name = ? AND sync_uuid = ?
+     ORDER BY updated_at DESC LIMIT 1`,
+    scopeKey,
+    table,
+    syncUuid,
+  );
+
+  return row
+    ? {
+        id: row.client_mutation_id,
+        table: row.table_name,
+        action: row.action,
+        syncUuid: row.sync_uuid,
+        status: row.status,
+        attempts: row.attempts,
+        error: row.last_error,
+        updatedAt: row.updated_at,
+      }
+    : null;
+}
+
+export async function retryFailedOutboxRecord(
+  scopeKey: string,
+  table: string,
+  syncUuid: string,
+): Promise<boolean> {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  let retried = false;
+
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      `UPDATE outbox_v2
+       SET status = 'pending', last_error = NULL, updated_at = ?
+       WHERE scope_key = ? AND table_name = ? AND sync_uuid = ? AND status = 'failed'`,
+      now,
+      scopeKey,
+      table,
+      syncUuid,
+    );
+    retried = result.changes > 0;
+    if (retried) {
+      await db.runAsync(
+        `UPDATE sync_records_v2 SET sync_status = 'pending', updated_at = ?
+         WHERE scope_key = ? AND table_name = ? AND sync_uuid = ? AND sync_status = 'failed'`,
+        now,
+        scopeKey,
+        table,
+        syncUuid,
+      );
+    }
+  });
+
+  return retried;
+}
 
 export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
   const db = await getDatabase();
@@ -358,34 +437,38 @@ export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
      FROM category_image_outbox WHERE scope_key = ? ORDER BY updated_at DESC LIMIT 500`,
     scopeKey,
   );
-  return [...rows.map((row) => ({
-    id: row.client_mutation_id,
-    table: row.table_name,
-    action: row.action,
-    syncUuid: row.sync_uuid,
-    status: row.status,
-    attempts: row.attempts,
-    error: row.last_error,
-    updatedAt: row.updated_at,
-  })), ...media.map((row) => ({
-    id: `media:${row.client_media_uuid}`,
-    table: 'products',
-    action: 'upload photo',
-    syncUuid: row.product_sync_uuid,
-    status: row.status,
-    attempts: row.attempts,
-    error: row.last_error,
-    updatedAt: row.updated_at,
-  })), ...categoryMedia.map((row) => ({
-    id: `category-media:${row.client_media_uuid}`,
-    table: 'product_categories',
-    action: 'upload image',
-    syncUuid: row.category_sync_uuid,
-    status: row.status,
-    attempts: row.attempts,
-    error: row.last_error,
-    updatedAt: row.updated_at,
-  }))].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return [
+    ...rows.map((row) => ({
+      id: row.client_mutation_id,
+      table: row.table_name,
+      action: row.action,
+      syncUuid: row.sync_uuid,
+      status: row.status,
+      attempts: row.attempts,
+      error: row.last_error,
+      updatedAt: row.updated_at,
+    })),
+    ...media.map((row) => ({
+      id: `media:${row.client_media_uuid}`,
+      table: 'products',
+      action: 'upload photo',
+      syncUuid: row.product_sync_uuid,
+      status: row.status,
+      attempts: row.attempts,
+      error: row.last_error,
+      updatedAt: row.updated_at,
+    })),
+    ...categoryMedia.map((row) => ({
+      id: `category-media:${row.client_media_uuid}`,
+      table: 'product_categories',
+      action: 'upload image',
+      syncUuid: row.category_sync_uuid,
+      status: row.status,
+      attempts: row.attempts,
+      error: row.last_error,
+      updatedAt: row.updated_at,
+    })),
+  ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
 export type ConflictItem = {

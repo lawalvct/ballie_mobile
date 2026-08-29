@@ -10,6 +10,9 @@ import {
   CircleDollarSign,
   Clock3,
   CreditCard,
+  History,
+  LockKeyhole,
+  LogOut,
   Minus,
   Package,
   Plus,
@@ -44,6 +47,7 @@ import type { PosSession } from '@/api/pos';
 import { env } from '@/config/env';
 import type { LocalRecord } from '@/database/repository';
 import { PosBarcodeScannerModal } from '@/features/pos/PosBarcodeScannerModal';
+import { hapticPosChargePressed } from '@/features/pos/pos-haptics';
 import {
   filterPosProducts,
   posCartQuantity,
@@ -95,6 +99,9 @@ type Props = {
   onPaymentAmountChange: (syncUuid: string, value: string) => void;
   onNoteChange: (value: string) => void;
   onCheckout: () => void;
+  onCloseSession: () => void;
+  onLock: () => void;
+  onShowRecentSales: () => void;
 };
 
 type ProductCardProps = {
@@ -165,9 +172,7 @@ function ProductCard({
               if (__DEV__) {
                 console.warn('[POS product image] request failed', { uri, error: event.error });
               }
-              setFailedUris((current) =>
-                current.includes(uri) ? current : [...current, uri],
-              );
+              setFailedUris((current) => (current.includes(uri) ? current : [...current, uri]));
             }}
             recyclingKey={uri}
             source={uri}
@@ -242,9 +247,7 @@ function CartRow({
               cachePolicy="memory-disk"
               contentFit="cover"
               onError={() =>
-                setFailedUris((current) =>
-                  current.includes(uri) ? current : [...current, uri],
-                )
+                setFailedUris((current) => (current.includes(uri) ? current : [...current, uri]))
               }
               recyclingKey={uri}
               source={uri}
@@ -384,7 +387,11 @@ function SaleDetailsModal({
           style={styles.detailsKeyboard}
         >
           <View style={styles.detailsHeader}>
-            <Pressable accessibilityLabel="Close sale details" onPress={onClose} style={styles.detailsClose}>
+            <Pressable
+              accessibilityLabel="Close sale details"
+              onPress={onClose}
+              style={styles.detailsClose}
+            >
               <X size={21} color={colors.ink} />
             </Pressable>
             <View style={styles.detailsHeaderCopy}>
@@ -440,7 +447,9 @@ function SaleDetailsModal({
                   </Pressable>
                 }
                 ListEmptyComponent={
-                  customerSearch ? <Text style={styles.customerEmpty}>No customer found.</Text> : null
+                  customerSearch ? (
+                    <Text style={styles.customerEmpty}>No customer found.</Text>
+                  ) : null
                 }
                 renderItem={({ item }) => {
                   const selected = customerUuid === item.syncUuid;
@@ -451,7 +460,9 @@ function SaleDetailsModal({
                       style={[styles.customerRow, selected && styles.customerRowSelected]}
                     >
                       <View style={styles.customerAvatar}>
-                        <Text style={styles.customerInitial}>{name.charAt(0).toLocaleUpperCase()}</Text>
+                        <Text style={styles.customerInitial}>
+                          {name.charAt(0).toLocaleUpperCase()}
+                        </Text>
                       </View>
                       <View style={styles.customerCopy}>
                         <Text numberOfLines={1} style={styles.customerName}>
@@ -481,7 +492,9 @@ function SaleDetailsModal({
                 </View>
                 <View>
                   <Text style={styles.detailsSectionTitle}>Payment</Text>
-                  <Text style={styles.detailsSectionHint}>Choose multiple methods to split payment</Text>
+                  <Text style={styles.detailsSectionHint}>
+                    Choose multiple methods to split payment
+                  </Text>
                 </View>
               </View>
               <View style={styles.methodChoices}>
@@ -498,7 +511,12 @@ function SaleDetailsModal({
                       ) : (
                         <CircleDollarSign size={14} color={colors.inkMuted} />
                       )}
-                      <Text style={[styles.methodChoiceText, selected && styles.methodChoiceTextSelected]}>
+                      <Text
+                        style={[
+                          styles.methodChoiceText,
+                          selected && styles.methodChoiceTextSelected,
+                        ]}
+                      >
                         {paymentMethodName(method)}
                       </Text>
                     </Pressable>
@@ -506,7 +524,9 @@ function SaleDetailsModal({
                 })}
               </View>
               {!methods.length ? (
-                <Text style={styles.paymentEmpty}>Sync a payment method before completing a sale.</Text>
+                <Text style={styles.paymentEmpty}>
+                  Sync a payment method before completing a sale.
+                </Text>
               ) : null}
               {selectedMethods.map((syncUuid) => {
                 const method = methods.find((item) => item.syncUuid === syncUuid);
@@ -587,20 +607,16 @@ export function PosSellingWorkspace(props: Props) {
   const catalogWidth = measuredCatalogWidth ?? width - cartWidth;
   const columns = catalogWidth >= 760 ? 4 : catalogWidth >= 500 ? 3 : 2;
   const compactHeight = height < 500;
-  const productCardWidth = Math.max(
-    130,
-    (catalogWidth - 22 - (columns - 1) * 9) / columns,
-  );
+  const productCardWidth = Math.max(130, (catalogWidth - 22 - (columns - 1) * 9) / columns);
   const visibleProducts = useMemo(
     () => filterPosProducts(props.products, props.search, filter),
     [filter, props.products, props.search],
   );
   const cartQuantities = useMemo(
     () =>
-      Object.fromEntries(props.cart.map((line) => [line.product.syncUuid, line.quantity])) as Record<
-        string,
-        number
-      >,
+      Object.fromEntries(
+        props.cart.map((line) => [line.product.syncUuid, line.quantity]),
+      ) as Record<string, number>,
     [props.cart],
   );
   const selectedCustomer = props.customers.find(
@@ -655,6 +671,7 @@ export function PosSellingWorkspace(props: Props) {
 
   const charge = () => {
     if (!props.cart.length) return;
+    hapticPosChargePressed();
     if (!props.selectedMethods.length) {
       setDetailsVisible(true);
       return;
@@ -666,7 +683,11 @@ export function PosSellingWorkspace(props: Props) {
     <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.safe}>
       <StatusBar animated hidden />
       <View style={[styles.toolbar, compactHeight && styles.toolbarCompact]}>
-        <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
           <ArrowLeft size={21} color={colors.ink} />
         </Pressable>
         <View style={styles.titleGroup}>
@@ -690,7 +711,7 @@ export function PosSellingWorkspace(props: Props) {
             <Text style={styles.sessionText}>Session active</Text>
           </View>
         </View>
-        {width >= 720 ? (
+        {width >= 900 ? (
           <View style={styles.openedPill}>
             <Clock3 size={13} color={colors.inkMuted} />
             <Text style={styles.openedText}>
@@ -702,6 +723,48 @@ export function PosSellingWorkspace(props: Props) {
             </Text>
           </View>
         ) : null}
+        <View style={styles.toolbarActions}>
+          <Pressable
+            accessibilityHint="Shows sales from this open register session"
+            accessibilityLabel="View recent sales"
+            accessibilityRole="button"
+            onPress={props.onShowRecentSales}
+            style={({ pressed }) => [
+              styles.toolbarAction,
+              compactHeight && styles.toolbarActionCompact,
+              pressed && styles.controlPressed,
+            ]}
+          >
+            <History size={17} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            accessibilityHint="Protects the register with this device's security"
+            accessibilityLabel="Lock POS"
+            accessibilityRole="button"
+            onPress={props.onLock}
+            style={({ pressed }) => [
+              styles.toolbarAction,
+              compactHeight && styles.toolbarActionCompact,
+              pressed && styles.controlPressed,
+            ]}
+          >
+            <LockKeyhole size={17} color={colors.ink} />
+          </Pressable>
+          <Pressable
+            accessibilityHint="Counts the drawer and closes the register session"
+            accessibilityLabel="Close session"
+            accessibilityRole="button"
+            onPress={props.onCloseSession}
+            style={({ pressed }) => [
+              styles.toolbarAction,
+              styles.toolbarActionDanger,
+              compactHeight && styles.toolbarActionCompact,
+              pressed && styles.controlPressed,
+            ]}
+          >
+            <LogOut size={17} color={colors.danger} />
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.workspace}>
@@ -726,7 +789,10 @@ export function PosSellingWorkspace(props: Props) {
                 value={props.search}
               />
               {props.search ? (
-                <Pressable accessibilityLabel="Clear search" onPress={() => props.onSearchChange('')}>
+                <Pressable
+                  accessibilityLabel="Clear search"
+                  onPress={() => props.onSearchChange('')}
+                >
                   <X size={17} color={colors.inkMuted} />
                 </Pressable>
               ) : null}
@@ -748,9 +814,7 @@ export function PosSellingWorkspace(props: Props) {
             contentContainerStyle={styles.filters}
             data={[
               { key: 'all' as PosProductFilter, label: 'All' },
-              ...(hasFeatured
-                ? [{ key: 'featured' as PosProductFilter, label: 'Popular' }]
-                : []),
+              ...(hasFeatured ? [{ key: 'featured' as PosProductFilter, label: 'Popular' }] : []),
               ...availableCategories.map((category) => ({
                 key: `category:${posCategoryRecordId(category)}` as PosProductFilter,
                 label: recordName('product_categories', category.data),
@@ -769,7 +833,9 @@ export function PosSellingWorkspace(props: Props) {
                     active && styles.filterChipActive,
                   ]}
                 >
-                  <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
+                  <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                    {item.label}
+                  </Text>
                 </Pressable>
               );
             }}
@@ -824,7 +890,11 @@ export function PosSellingWorkspace(props: Props) {
               </Text>
             </View>
             {props.cart.length ? (
-              <Pressable accessibilityLabel="Clear cart" onPress={clearCart} style={styles.clearCart}>
+              <Pressable
+                accessibilityLabel="Clear cart"
+                onPress={clearCart}
+                style={styles.clearCart}
+              >
                 <Trash2 size={15} color={colors.primary} />
                 <Text style={styles.clearCartText}>Clear</Text>
               </Pressable>
@@ -846,7 +916,9 @@ export function PosSellingWorkspace(props: Props) {
                   <ShoppingCart size={26} color={colors.primary} />
                 </View>
                 <Text style={styles.emptyCartTitle}>Your cart is ready</Text>
-                <Text style={styles.emptyCartText}>Tap a product or scan its barcode to begin.</Text>
+                <Text style={styles.emptyCartText}>
+                  Tap a product or scan its barcode to begin.
+                </Text>
               </View>
             }
             renderItem={({ item }) => (
@@ -857,7 +929,9 @@ export function PosSellingWorkspace(props: Props) {
                 imageUri={props.queuedImageUris[item.product.syncUuid]}
                 line={item}
                 onChangeQuantity={(delta) => props.onChangeQuantity(item.product.syncUuid, delta)}
-                onDiscountChange={(value) => props.onLineDiscountChange(item.product.syncUuid, value)}
+                onDiscountChange={(value) =>
+                  props.onLineDiscountChange(item.product.syncUuid, value)
+                }
                 onRemove={() => props.onRemoveProduct(item.product.syncUuid)}
                 onToggleDiscount={() => toggleDiscount(item.product.syncUuid)}
               />
@@ -881,9 +955,7 @@ export function PosSellingWorkspace(props: Props) {
                     : 'Walk-in customer'}
                 </Text>
                 <Text numberOfLines={1} style={styles.saleOptionsMeta}>
-                  {methodNames.length
-                    ? methodNames.join(' + ')
-                    : 'Choose payment method'}
+                  {methodNames.length ? methodNames.join(' + ') : 'Choose payment method'}
                   {props.note.trim() ? ' · Note added' : ''}
                 </Text>
               </View>
@@ -938,7 +1010,9 @@ export function PosSellingWorkspace(props: Props) {
                 ) : (
                   <>
                     <CreditCard size={19} color={colors.white} />
-                    <Text style={styles.chargeText}>Charge {money(props.currency, props.total)}</Text>
+                    <Text style={styles.chargeText}>
+                      Charge {money(props.currency, props.total)}
+                    </Text>
                     <ChevronRight size={18} color={colors.white} />
                   </>
                 )}
@@ -1024,6 +1098,19 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.canvas,
     },
     openedText: { color: colors.inkMuted, fontSize: 9, fontWeight: '700' },
+    toolbarActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    toolbarAction: {
+      width: 38,
+      height: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.canvas,
+    },
+    toolbarActionCompact: { width: 34, height: 34, borderRadius: 11 },
+    toolbarActionDanger: { borderColor: colors.dangerSoft, backgroundColor: colors.dangerSoft },
     workspace: { flex: 1, minHeight: 0, flexDirection: 'row' },
     catalogPane: { flex: 1, minWidth: 0, padding: 12, paddingRight: 10 },
     catalogPaneCompact: { padding: 8, paddingRight: 8 },
@@ -1253,7 +1340,13 @@ const createStyles = (colors: ThemeColors) =>
     quantityControlCompact: { height: 28, borderRadius: 9 },
     quantityButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
     quantityButtonCompact: { width: 28, height: 28 },
-    quantityText: { minWidth: 26, color: colors.ink, fontSize: 11, fontWeight: '900', textAlign: 'center' },
+    quantityText: {
+      minWidth: 26,
+      color: colors.ink,
+      fontSize: 11,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
     discountPill: {
       minHeight: 34,
       flexDirection: 'row',
@@ -1325,7 +1418,12 @@ const createStyles = (colors: ThemeColors) =>
     saleOptionsMeta: { color: colors.inkMuted, fontSize: 8, marginTop: 2 },
     totals: { paddingHorizontal: 2, paddingTop: 8 },
     totalsCompact: { paddingTop: 4 },
-    totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+    totalRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+    },
     totalLabel: { color: colors.inkMuted, fontSize: 9 },
     totalAmount: { color: colors.ink, fontSize: 9, fontWeight: '800' },
     discountAmount: { color: colors.secondary, fontSize: 9, fontWeight: '800' },
@@ -1354,7 +1452,13 @@ const createStyles = (colors: ThemeColors) =>
     chargeGradientCompact: { minHeight: 44 },
     chargePressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
     chargeDisabled: { opacity: 0.45 },
-    chargeText: { flex: 1, color: colors.white, fontSize: 13, fontWeight: '900', textAlign: 'center' },
+    chargeText: {
+      flex: 1,
+      color: colors.white,
+      fontSize: 13,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
     detailsSafe: { flex: 1, backgroundColor: colors.canvas },
     detailsKeyboard: { flex: 1 },
     detailsHeader: {
@@ -1504,7 +1608,12 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 10,
       backgroundColor: colors.surface,
     },
-    paymentSummary: { padding: 11, marginTop: 2, borderRadius: 12, backgroundColor: colors.primarySoft },
+    paymentSummary: {
+      padding: 11,
+      marginTop: 2,
+      borderRadius: 12,
+      backgroundColor: colors.primarySoft,
+    },
     paymentSummaryRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1517,7 +1626,13 @@ const createStyles = (colors: ThemeColors) =>
     outstandingValue: { color: colors.danger, fontSize: 10, fontWeight: '900' },
     changeLabel: { color: colors.secondary, fontSize: 9, fontWeight: '800' },
     changeValue: { color: colors.secondary, fontSize: 10, fontWeight: '900' },
-    noteLabel: { color: colors.ink, fontSize: 10, fontWeight: '900', marginTop: 11, marginBottom: 6 },
+    noteLabel: {
+      color: colors.ink,
+      fontSize: 10,
+      fontWeight: '900',
+      marginTop: 11,
+      marginBottom: 6,
+    },
     noteInput: {
       height: 64,
       padding: 10,

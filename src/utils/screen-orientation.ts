@@ -2,6 +2,10 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 
 export type AppOrientation = 'portrait' | 'landscape';
 
+export function isPosOrientationRoute(rootSegment: string | undefined): boolean {
+  return rootSegment === 'pos' || rootSegment === 'pos-receipt';
+}
+
 const orientationLocks: Record<AppOrientation, ScreenOrientation.OrientationLock> = {
   portrait: ScreenOrientation.OrientationLock.PORTRAIT_UP,
   landscape: ScreenOrientation.OrientationLock.LANDSCAPE,

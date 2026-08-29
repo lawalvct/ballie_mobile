@@ -1,6 +1,6 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 
-import { lockAppOrientation } from '@/utils/screen-orientation';
+import { isPosOrientationRoute, lockAppOrientation } from '@/utils/screen-orientation';
 
 jest.mock('expo-screen-orientation', () => ({
   OrientationLock: {
@@ -33,5 +33,12 @@ describe('screen orientation', () => {
   it('does not crash the screen when a device rejects an orientation lock', async () => {
     lockAsync.mockRejectedValueOnce(new Error('Orientation is unavailable'));
     await expect(lockAppOrientation('landscape')).resolves.toBe(false);
+  });
+
+  it('keeps the POS workspace and receipt out of the root portrait fallback', () => {
+    expect(isPosOrientationRoute('pos')).toBe(true);
+    expect(isPosOrientationRoute('pos-receipt')).toBe(true);
+    expect(isPosOrientationRoute('(tabs)')).toBe(false);
+    expect(isPosOrientationRoute(undefined)).toBe(false);
   });
 });

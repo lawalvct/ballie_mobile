@@ -1,7 +1,9 @@
 import type { LocalRecord } from '@/database/repository';
 import {
+  applyPosCartStock,
   filterPosProducts,
   findPosProductByBarcode,
+  mergePosStockSnapshot,
   posCategoryRecordId,
   posProductImageUri,
   posProductImageUris,
@@ -93,5 +95,30 @@ describe('POS selling helpers', () => {
     expect(posProductStock(products[0]).tone).toBe('healthy');
     expect(posProductStock(products[1]).tone).toBe('low');
     expect(posProductStock(product('none', { maintain_stock: false })).tone).toBe('untracked');
+  });
+
+  it('allows POS stock to become negative and shows the shortage', () => {
+    const adjusted = applyPosCartStock(products, [{ product: products[1], quantity: 5 }]);
+    expect(adjusted[1].data.current_stock).toBe(-1);
+    expect(posProductStock(adjusted[1])).toMatchObject({
+      quantity: -1,
+      label: '-1 in stock',
+      tone: 'empty',
+    });
+    expect(
+      applyPosCartStock(
+        [product('service', { maintain_stock: false, current_stock: 0 })],
+        [{ product: product('service', { maintain_stock: false }), quantity: 500 }],
+      )[0].data.current_stock,
+    ).toBe(0);
+  });
+
+  it('merges register-location stock without replacing the cached product record', () => {
+    const merged = mergePosStockSnapshot(
+      [product('soap', { id: 10, name: 'Soap', current_stock: 88 }, '10')],
+      [{ id: 10, sync_uuid: 'soap', current_stock: 3 }],
+    );
+    expect(merged[0].data.current_stock).toBe(3);
+    expect(merged[0].data.name).toBe('Soap');
   });
 });
