@@ -1,6 +1,6 @@
 import { Redirect, useSegments } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { Calculator, Grid3X3, LayoutDashboard, UsersRound } from 'lucide-react-native';
+import { Boxes, Calculator, Grid3X3, LayoutDashboard, UsersRound } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { BackHandler, Platform, Pressable, ToastAndroid } from 'react-native';
 import type { PressableProps } from 'react-native';
@@ -12,17 +12,21 @@ import {
   FloatingTabLabel,
   FloatingTabSelectionIsland,
 } from '@/navigation/FloatingTabBar';
+import { primaryBusinessTab } from '@/features/shared/module-visibility';
 import { getTabBarMetrics } from '@/navigation/tab-bar-metrics';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSyncStore } from '@/stores/sync-store';
 import { useAppTheme } from '@/theme/use-theme';
 
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   const status = useAuthStore((state) => state.status);
+  const bootstrap = useSyncStore((state) => state.bootstrap);
   const insets = useSafeAreaInsets();
   const segments = useSegments();
   const lastBackPress = useRef(0);
   const tabBarMetrics = getTabBarMetrics(insets.bottom);
+  const businessTab = primaryBusinessTab(bootstrap?.tenant.enabled_modules);
   const isDashboard = segments.length === 1 && segments[0] === '(tabs)';
 
   useEffect(() => {
@@ -136,11 +140,23 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="crm"
         options={{
+          href: businessTab === 'crm' ? undefined : null,
           title: 'CRM',
           tabBarAccessibilityLabel: 'CRM tab',
           tabBarButtonTestID: 'bottom-tab-crm',
           tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={UsersRound} />,
           tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="CRM" />,
+        }}
+      />
+      <Tabs.Screen
+        name="inventory"
+        options={{
+          href: businessTab === 'inventory' ? undefined : null,
+          title: 'Inventory',
+          tabBarAccessibilityLabel: 'Inventory tab',
+          tabBarButtonTestID: 'bottom-tab-inventory',
+          tabBarIcon: ({ focused }) => <FloatingTabIcon focused={focused} icon={Boxes} />,
+          tabBarLabel: ({ color }) => <FloatingTabLabel color={color} label="Inventory" />,
         }}
       />
       <Tabs.Screen
