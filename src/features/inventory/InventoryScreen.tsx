@@ -219,7 +219,7 @@ export function InventoryScreen({ inTab = false }: { inTab?: boolean }) {
     ...(pushable.has('stock_journal_entries')
       ? [
           {
-            label: 'New stock draft',
+            label: 'Stock Journal',
             caption: 'Adjustment, transfer or production',
             icon: Layers3,
             href: '/stock-journal/edit' as Href,
