@@ -43,6 +43,25 @@ describe('development screen registry', () => {
     );
   });
 
+  it('keeps stock locations, physical stock and inventory reports under Inventory', () => {
+    expect(
+      resolveDevScreen('inventory/stock-locations', '/inventory/stock-locations').screen,
+    ).toEqual({
+      name: 'StockLocationsScreen',
+      file: 'src/features/inventory/StockLocationsScreen.tsx',
+    });
+    expect(
+      resolveDevScreen('inventory/physical-stock', '/inventory/physical-stock').screen,
+    ).toEqual({
+      name: 'PhysicalStockScreen',
+      file: 'src/features/inventory/PhysicalStockScreen.tsx',
+    });
+    expect(resolveDevScreen('inventory/reports', '/inventory/reports').screen).toEqual({
+      name: 'InventoryReportsScreen',
+      file: 'src/features/inventory/InventoryReportsScreen.tsx',
+    });
+  });
+
   it('creates paste-ready context with absolute Windows file paths', () => {
     const screen = resolveDevScreen('inventory/[kind]/edit', '/inventory/products/edit');
     const context = createAiScreenContext(screen, '/inventory/products/edit', {

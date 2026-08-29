@@ -35,9 +35,10 @@ function label(data: Record<string, unknown>): string {
   );
 }
 
-export function RecordsListScreen() {
+export function RecordsListScreen({ tableOverride }: { tableOverride?: string } = {}) {
   const { colors, styles } = useThemedStyles(createStyles);
-  const { table = '' } = useLocalSearchParams<{ table: string }>();
+  const { table: routeTable = '' } = useLocalSearchParams<{ table: string }>();
+  const table = tableOverride ?? routeTable;
   const session = useAuthStore((state) => state.session);
   const scopeKey = session ? sessionScopeKey(session) : null;
   const [search, setSearch] = useState('');

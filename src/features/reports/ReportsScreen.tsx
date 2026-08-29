@@ -18,7 +18,15 @@ import { useAuthStore } from '@/stores/auth-store';
 import { type ThemeColors, radius } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
 
-export function ReportsScreen() {
+type ReportsScreenProps = {
+  moduleOverride?: string;
+  reportBasePath?: string;
+};
+
+export function ReportsScreen({
+  moduleOverride,
+  reportBasePath = '/reports',
+}: ReportsScreenProps = {}) {
   const { colors, styles } = useThemedStyles(createStyles);
   const { module } = useLocalSearchParams<{ module?: string | string[] }>();
   const session = useAuthStore((state) => state.session);
@@ -66,18 +74,23 @@ export function ReportsScreen() {
       void load();
     }, [load]),
   );
-  const requestedModule = Array.isArray(module) ? module[0] : module;
+  const requestedModule = moduleOverride ?? (Array.isArray(module) ? module[0] : module);
   const visibleReports = selectReportsForModule(manifest?.reports ?? [], requestedModule);
   const financialOnly = requestedModule === 'financial';
+  const inventoryOnly = requestedModule === 'inventory';
   return (
     <Screen>
       <AppHeader
         back
-        title={financialOnly ? 'Financial reports' : 'Reports'}
+        title={
+          financialOnly ? 'Financial reports' : inventoryOnly ? 'Inventory reports' : 'Reports'
+        }
         subtitle={
           financialOnly
             ? 'Core accounting statements and balances'
-            : 'Read-only, timestamped business snapshots'
+            : inventoryOnly
+              ? 'Stock, valuation and inventory movement snapshots'
+              : 'Read-only, timestamped business snapshots'
         }
         action={
           <Pressable onPress={() => void load()} style={styles.refresh}>
@@ -95,7 +108,7 @@ export function ReportsScreen() {
       {visibleReports.map((entry) => (
         <Pressable
           key={entry.key}
-          onPress={() => router.push(`/reports/${encodeURIComponent(entry.key)}` as Href)}
+          onPress={() => router.push(`${reportBasePath}/${encodeURIComponent(entry.key)}` as Href)}
           style={styles.row}
         >
           <View style={styles.icon}>
@@ -114,7 +127,7 @@ export function ReportsScreen() {
       {manifest && visibleReports.length === 0 && !refreshing ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>
-            No {financialOnly ? 'financial ' : ''}reports available
+            No {financialOnly ? 'financial ' : inventoryOnly ? 'inventory ' : ''}reports available
           </Text>
           <Text style={styles.emptyText}>
             Your role does not currently have access to reports in this section.

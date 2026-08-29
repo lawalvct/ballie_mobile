@@ -6,8 +6,17 @@ import { Platform } from 'react-native';
 import { getDeviceUuid, registerDevice, savePushToken } from '@/sync/service';
 
 const allowedRoutes = new Set([
-  '/(tabs)', '/(tabs)/crm', '/(tabs)/accounting', '/(tabs)/more',
-  '/sync-center', '/reports', '/attendance', '/pos', '/physical-stock',
+  '/(tabs)',
+  '/(tabs)/crm',
+  '/(tabs)/accounting',
+  '/(tabs)/more',
+  '/sync-center',
+  '/reports',
+  '/attendance',
+  '/pos',
+  '/physical-stock',
+  '/inventory/physical-stock',
+  '/inventory/reports',
 ]);
 
 type NotificationsModule = typeof import('expo-notifications');
@@ -52,7 +61,8 @@ export function subscribeToNotificationResponses(): () => void {
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const route = response.notification.request.content.data?.route;
       const normalizedRoute = route === '/(tabs)/sales' ? '/(tabs)/crm' : route;
-      if (typeof normalizedRoute === 'string' && allowedRoutes.has(normalizedRoute)) router.push(normalizedRoute as Href);
+      if (typeof normalizedRoute === 'string' && allowedRoutes.has(normalizedRoute))
+        router.push(normalizedRoute as Href);
     });
     removeSubscription = () => subscription.remove();
   });
@@ -63,14 +73,26 @@ export function subscribeToNotificationResponses(): () => void {
   };
 }
 
-export async function enablePushNotifications(input: { scopeKey: string; tenantSlug: string }): Promise<string> {
-  if (isExpoGo) throw new Error('Push notifications require a development build and are unavailable in Expo Go.');
-  if (!Device.isDevice) throw new Error('Push notifications require a physical Android or iPhone device.');
+export async function enablePushNotifications(input: {
+  scopeKey: string;
+  tenantSlug: string;
+}): Promise<string> {
+  if (isExpoGo)
+    throw new Error(
+      'Push notifications require a development build and are unavailable in Expo Go.',
+    );
+  if (!Device.isDevice)
+    throw new Error('Push notifications require a physical Android or iPhone device.');
   const Notifications = await getNotificationsModule();
-  if (!Notifications) throw new Error('Push notifications are unavailable in this app environment.');
+  if (!Notifications)
+    throw new Error('Push notifications are unavailable in this app environment.');
   const current = await Notifications.getPermissionsAsync();
-  const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-  if (permission.status !== 'granted') throw new Error('Notification permission was not granted. You can enable it later in device settings.');
+  const permission =
+    current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
+  if (permission.status !== 'granted')
+    throw new Error(
+      'Notification permission was not granted. You can enable it later in device settings.',
+    );
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) throw new Error('The notification project is not configured for this build.');
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
@@ -80,7 +102,10 @@ export async function enablePushNotifications(input: { scopeKey: string; tenantS
   return token;
 }
 
-export async function disablePushNotifications(input: { scopeKey: string; tenantSlug: string }): Promise<void> {
+export async function disablePushNotifications(input: {
+  scopeKey: string;
+  tenantSlug: string;
+}): Promise<void> {
   await savePushToken(input.scopeKey, null);
   const deviceUuid = await getDeviceUuid(input.scopeKey);
   await registerDevice(input.tenantSlug, deviceUuid, input.scopeKey, null);

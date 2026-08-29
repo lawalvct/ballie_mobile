@@ -37,7 +37,10 @@ export function PhysicalStockScreen() {
         subtitle="Offline counts, reviewed before stock changes"
         action={
           canCreate ? (
-            <Pressable onPress={() => router.push('/physical-stock/edit')} style={styles.add}>
+            <Pressable
+              onPress={() => router.push('/inventory/physical-stock/edit')}
+              style={styles.add}
+            >
               <Plus size={22} color={colors.white} />
             </Pressable>
           ) : undefined
@@ -50,7 +53,10 @@ export function PhysicalStockScreen() {
         renderItem={({ item }) => (
           <Pressable
             onPress={() =>
-              router.push({ pathname: '/physical-stock/edit', params: { syncUuid: item.syncUuid } })
+              router.push({
+                pathname: '/inventory/physical-stock/edit',
+                params: { syncUuid: item.syncUuid },
+              })
             }
             style={styles.row}
           >
