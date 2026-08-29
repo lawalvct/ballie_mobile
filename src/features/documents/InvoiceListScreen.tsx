@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -621,7 +622,11 @@ export function InvoiceListScreen() {
           {rows.length} result{rows.length === 1 ? '' : 's'}
         </Text>
         {refreshing || syncStatus === 'syncing' ? (
-          <Text style={styles.syncing}>Syncing...</Text>
+          <ActivityIndicator
+            accessibilityLabel="Syncing invoices"
+            size="small"
+            color={colors.primary}
+          />
         ) : (
           <Text style={styles.deviceCopy}>Saved on this device</Text>
         )}
@@ -788,7 +793,6 @@ export function InvoiceListScreen() {
                     {error}
                   </Text>
                 ) : null}
-                <SyncStatusBadge status={invoice.syncStatus} />
               </View>
               <View style={styles.rowActions}>
                 <Pressable
@@ -807,6 +811,9 @@ export function InvoiceListScreen() {
                   <Eye size={18} color={colors.primary} />
                 </Pressable>
                 <ChevronRight size={18} color={colors.inkMuted} />
+              </View>
+              <View style={styles.syncCorner}>
+                <SyncStatusBadge status={invoice.syncStatus} />
               </View>
             </Pressable>
           );
@@ -1006,7 +1013,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     resultsTitle: { color: colors.ink, fontSize: 14, fontWeight: '900' },
     deviceCopy: { color: colors.inkMuted, fontSize: 9 },
-    syncing: { color: colors.primary, fontSize: 9, fontWeight: '800' },
     dateHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
     clearFilters: { color: colors.primary, fontSize: 9, fontWeight: '900', marginBottom: 7 },
     dateFilters: { flexDirection: 'row', gap: 9 },
@@ -1024,6 +1030,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     row: {
       minHeight: 96,
+      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
@@ -1032,6 +1039,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       ...shadow.card,
     },
+    syncCorner: { position: 'absolute', top: 8, right: 8, zIndex: 1 },
     draftRow: { borderWidth: 1, borderColor: colors.warningSoft },
     icon: {
       width: 42,
@@ -1057,7 +1065,7 @@ const createStyles = (colors: ThemeColors) =>
     overdueBadge: { backgroundColor: colors.dangerSoft },
     overdueText: { color: colors.danger },
     rowError: { color: colors.danger, fontSize: 9, lineHeight: 13, marginTop: 5 },
-    rowActions: { alignItems: 'center', gap: 14 },
+    rowActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     previewAction: {
       width: 36,
       height: 36,

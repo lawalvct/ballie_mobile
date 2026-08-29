@@ -29,7 +29,7 @@ import {
 import { SyncStatusBadge } from '@/components/sync/SyncStatusBadge';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Screen } from '@/components/ui/Screen';
-import { listAllRecords, type LocalRecord } from '@/database/repository';
+import { listAllRecords, type LocalRecord, type LocalSyncStatus } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import {
   entityConfigs,
@@ -50,6 +50,11 @@ type PartyTypeFilter = 'all' | 'individual' | 'business';
 const recordStatusFilters: RecordStatusFilter[] = ['all', 'active', 'inactive'];
 const syncFilters: SyncFilter[] = ['all', 'synced', 'queued', 'attention'];
 const partyTypeFilters: PartyTypeFilter[] = ['all', 'individual', 'business'];
+const syncFilterDots: Record<Exclude<SyncFilter, 'all'>, LocalSyncStatus> = {
+  synced: 'synced',
+  queued: 'pending',
+  attention: 'failed',
+};
 
 function primitiveText(value: unknown): string | null {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -527,11 +532,15 @@ export function EntityListScreen() {
                   pressed && styles.filterPressed,
                 ]}
               >
-                <Text
-                  style={[styles.filterText, syncFilter === status && styles.filterTextSelected]}
-                >
-                  {filterLabel(status)}
-                </Text>
+                {status === 'all' ? (
+                  <Text
+                    style={[styles.filterText, syncFilter === status && styles.filterTextSelected]}
+                  >
+                    All
+                  </Text>
+                ) : (
+                  <SyncStatusBadge status={syncFilterDots[status]} />
+                )}
               </Pressable>
             ))}
           </View>
@@ -543,7 +552,11 @@ export function EntityListScreen() {
           {filteredRecords.length} result{filteredRecords.length === 1 ? '' : 's'}
         </Text>
         {refreshing || syncStatus === 'syncing' ? (
-          <Text style={styles.refreshing}>Refreshing...</Text>
+          <ActivityIndicator
+            accessibilityLabel="Syncing records"
+            size="small"
+            color={colors.primary}
+          />
         ) : loading ? (
           <Text style={styles.sourceCopy}>Reading saved records</Text>
         ) : syncStatus === 'offline' ? (
@@ -617,9 +630,11 @@ export function EntityListScreen() {
                 <Text numberOfLines={1} style={styles.meta}>
                   {rowDetails(kind, item)}
                 </Text>
-                <SyncStatusBadge status={item.syncStatus} />
               </View>
               <ChevronRight size={18} color={colors.inkMuted} />
+              <View style={styles.syncCorner}>
+                <SyncStatusBadge status={item.syncStatus} />
+              </View>
             </Pressable>
           );
         }}
@@ -835,10 +850,10 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 2,
     },
     resultsTitle: { color: colors.ink, fontSize: 14, fontWeight: '900' },
-    refreshing: { color: colors.primary, fontSize: 9, fontWeight: '800' },
     sourceCopy: { color: colors.inkMuted, fontSize: 9 },
     row: {
       minHeight: 92,
+      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -847,6 +862,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       ...shadow.card,
     },
+    syncCorner: { position: 'absolute', top: 8, right: 8, zIndex: 1 },
     rowPressed: { opacity: 0.78, transform: [{ scale: 0.985 }] },
     avatar: {
       width: 40,

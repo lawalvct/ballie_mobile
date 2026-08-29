@@ -566,7 +566,11 @@ export function DocumentListScreen() {
           {filteredRecords.length} result{filteredRecords.length === 1 ? '' : 's'}
         </Text>
         {refreshing || syncStatus === 'syncing' ? (
-          <Text style={styles.syncing}>Syncing...</Text>
+          <ActivityIndicator
+            accessibilityLabel="Syncing records"
+            size="small"
+            color={colors.primary}
+          />
         ) : initialLoading ? (
           <Text style={styles.deviceCopy}>Reading saved {config.title.toLowerCase()}</Text>
         ) : localError ? (
@@ -661,14 +665,14 @@ export function DocumentListScreen() {
                 <Text numberOfLines={1} style={styles.customer}>
                   {party}
                 </Text>
-                <View style={styles.rowFooter}>
-                  <Text numberOfLines={1} style={styles.meta}>
-                    {formatDate(date)} · {money(total(item))}
-                  </Text>
-                  <SyncStatusBadge status={item.syncStatus} />
-                </View>
+                <Text numberOfLines={1} style={styles.meta}>
+                  {formatDate(date)} · {money(total(item))}
+                </Text>
               </View>
               <ChevronRight size={18} color={colors.inkMuted} />
+              <View style={styles.syncCorner}>
+                <SyncStatusBadge status={item.syncStatus} />
+              </View>
             </Pressable>
           );
         }}
@@ -912,9 +916,9 @@ const createStyles = (colors: ThemeColors) =>
     resultsTitle: { color: colors.ink, fontSize: 14, fontWeight: '900' },
     deviceCopy: { color: colors.inkMuted, fontSize: 9 },
     staleCopy: { color: colors.danger, fontSize: 9, fontWeight: '700' },
-    syncing: { color: colors.primary, fontSize: 9, fontWeight: '800' },
     row: {
       minHeight: 94,
+      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
@@ -923,6 +927,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       ...shadow.card,
     },
+    syncCorner: { position: 'absolute', top: 8, right: 8, zIndex: 1 },
     icon: {
       width: 42,
       height: 42,
@@ -934,8 +939,7 @@ const createStyles = (colors: ThemeColors) =>
     rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     number: { flex: 1, color: colors.ink, fontSize: 14, fontWeight: '900' },
     customer: { color: colors.ink, fontSize: 11, fontWeight: '700', marginTop: 4 },
-    rowFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
-    meta: { flex: 1, color: colors.inkMuted, fontSize: 9 },
+    meta: { color: colors.inkMuted, fontSize: 9, marginTop: 5 },
     businessBadge: {
       maxWidth: '45%',
       paddingHorizontal: 7,
