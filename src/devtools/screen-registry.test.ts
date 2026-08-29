@@ -1,8 +1,4 @@
-import {
-  absoluteSourcePath,
-  createAiScreenContext,
-  resolveDevScreen,
-} from './screen-registry';
+import { absoluteSourcePath, createAiScreenContext, resolveDevScreen } from './screen-registry';
 
 describe('development screen registry', () => {
   it('resolves a tab screen to its route and implementation files', () => {
@@ -27,21 +23,40 @@ describe('development screen registry', () => {
     });
   });
 
+  it('resolves the CRM report route to its implementation', () => {
+    const screen = resolveDevScreen('crm/reports', '/crm/reports');
+
+    expect(screen.name).toBe('CRM report');
+    expect(screen.routeFile).toBe('src/app/crm/reports/index.tsx');
+    expect(screen.screen).toEqual({
+      name: 'CrmReportScreen',
+      file: 'src/features/crm/CrmReportScreen.tsx',
+    });
+  });
+
   it('uses the current dynamic route value in the display name', () => {
-    expect(resolveDevScreen('documents/[kind]', '/documents/sales-invoices').name)
-      .toBe('Sales Invoices');
-    expect(resolveDevScreen('reports/[key]', '/reports/profit-and-loss').name)
-      .toBe('Profit And Loss report');
+    expect(resolveDevScreen('documents/[kind]', '/documents/sales-invoices').name).toBe(
+      'Sales Invoices',
+    );
+    expect(resolveDevScreen('reports/[key]', '/reports/profit-and-loss').name).toBe(
+      'Profit And Loss report',
+    );
   });
 
   it('creates paste-ready context with absolute Windows file paths', () => {
     const screen = resolveDevScreen('entities/[kind]/edit', '/entities/customers/edit');
-    const context = createAiScreenContext(screen, '/entities/customers/edit', { kind: 'customers' });
+    const context = createAiScreenContext(screen, '/entities/customers/edit', {
+      kind: 'customers',
+    });
 
     expect(context).toContain('Main component: EntityFormScreen');
-    expect(context).toContain('C:\\laragon\\www\\ballie_mobile\\src\\features\\entities\\EntityFormScreen.tsx');
+    expect(context).toContain(
+      'C:\\laragon\\www\\ballie_mobile\\src\\features\\entities\\EntityFormScreen.tsx',
+    );
     expect(context).toContain('- kind: customers');
     expect(context).toContain('Requested change:');
-    expect(absoluteSourcePath('src/app/index.tsx')).toBe('C:\\laragon\\www\\ballie_mobile\\src\\app\\index.tsx');
+    expect(absoluteSourcePath('src/app/index.tsx')).toBe(
+      'C:\\laragon\\www\\ballie_mobile\\src\\app\\index.tsx',
+    );
   });
 });

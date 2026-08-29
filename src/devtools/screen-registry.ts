@@ -38,9 +38,9 @@ function pathPart(pathname: string, offsetFromEnd = 0) {
 }
 
 export function humanizeRouteValue(value: string) {
-  return value
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Unknown';
+  return (
+    value.replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Unknown'
+  );
 }
 
 const definitions: ScreenDefinition[] = [
@@ -80,6 +80,13 @@ const definitions: ScreenDefinition[] = [
     components: [ui.screen, ui.actionGrid],
   },
   {
+    routeKey: 'crm/reports',
+    name: 'CRM report',
+    routeFile: 'src/app/crm/reports/index.tsx',
+    screen: component('CrmReportScreen', 'src/features/crm/CrmReportScreen.tsx'),
+    components: [ui.screen, ui.header],
+  },
+  {
     routeKey: '(tabs)/more',
     name: 'More',
     routeFile: 'src/app/(tabs)/more.tsx',
@@ -93,13 +100,25 @@ const definitions: ScreenDefinition[] = [
     screen: component('LedgerAccountsRoute', 'src/app/accounting/accounts/index.tsx'),
     components: [
       component('LedgerAccountsScreen', 'src/features/accounting/LedgerAccountsScreen.tsx'),
-      component('LedgerAccountDetailScreen', 'src/features/accounting/LedgerAccountDetailScreen.tsx'),
-      component('LedgerAccountCreateScreen', 'src/features/accounting/LedgerAccountCreateScreen.tsx'),
+      component(
+        'LedgerAccountDetailScreen',
+        'src/features/accounting/LedgerAccountDetailScreen.tsx',
+      ),
+      component(
+        'LedgerAccountCreateScreen',
+        'src/features/accounting/LedgerAccountCreateScreen.tsx',
+      ),
       component('LedgerStatementScreen', 'src/features/accounting/LedgerStatementScreen.tsx'),
-      component('ledger-statement-document', 'src/features/accounting/ledger-statement-document.ts'),
+      component(
+        'ledger-statement-document',
+        'src/features/accounting/ledger-statement-document.ts',
+      ),
       component('LedgerOfflineNotice', 'src/features/accounting/LedgerOfflineNotice.tsx'),
       component('ledger-account-offline', 'src/features/accounting/ledger-account-offline.ts'),
-      ui.screen, ui.header, ui.field, ui.button,
+      ui.screen,
+      ui.header,
+      ui.field,
+      ui.button,
     ],
   },
   {
@@ -134,7 +153,10 @@ const definitions: ScreenDefinition[] = [
     routeKey: 'attendance-qr',
     name: 'Attendance QR scanner',
     routeFile: 'src/app/attendance-qr.tsx',
-    screen: component('AttendanceQrScannerScreen', 'src/features/attendance/AttendanceQrScannerScreen.tsx'),
+    screen: component(
+      'AttendanceQrScannerScreen',
+      'src/features/attendance/AttendanceQrScannerScreen.tsx',
+    ),
     components: [ui.screen, ui.header, ui.button],
   },
   {
@@ -145,7 +167,9 @@ const definitions: ScreenDefinition[] = [
     components: [
       component('InvoiceListScreen', 'src/features/documents/InvoiceListScreen.tsx'),
       component('DocumentListScreen', 'src/features/documents/DocumentListScreen.tsx'),
-      ui.screen, ui.header, ui.syncBadge,
+      ui.screen,
+      ui.header,
+      ui.syncBadge,
     ],
   },
   {
@@ -156,7 +180,11 @@ const definitions: ScreenDefinition[] = [
     components: [
       component('InvoiceComposerScreen', 'src/features/documents/InvoiceComposerScreen.tsx'),
       component('DocumentComposerScreen', 'src/features/documents/DocumentComposerScreen.tsx'),
-      ui.screen, ui.header, ui.field, ui.button, ui.syncBadge,
+      ui.screen,
+      ui.header,
+      ui.field,
+      ui.button,
+      ui.syncBadge,
     ],
   },
   {
@@ -189,14 +217,20 @@ const definitions: ScreenDefinition[] = [
     routeKey: 'physical-stock',
     name: 'Physical stock',
     routeFile: 'src/app/physical-stock/index.tsx',
-    screen: component('PhysicalStockScreen', 'src/features/inventory/physical-stock/PhysicalStockScreen.tsx'),
+    screen: component(
+      'PhysicalStockScreen',
+      'src/features/inventory/physical-stock/PhysicalStockScreen.tsx',
+    ),
     components: [ui.screen, ui.header, ui.syncBadge],
   },
   {
     routeKey: 'physical-stock/edit',
     name: 'Physical stock editor',
     routeFile: 'src/app/physical-stock/edit.tsx',
-    screen: component('PhysicalStockComposerScreen', 'src/features/inventory/physical-stock/PhysicalStockComposerScreen.tsx'),
+    screen: component(
+      'PhysicalStockComposerScreen',
+      'src/features/inventory/physical-stock/PhysicalStockComposerScreen.tsx',
+    ),
     components: [ui.screen, ui.header, ui.field, ui.button, ui.syncBadge],
   },
   {
@@ -211,7 +245,13 @@ const definitions: ScreenDefinition[] = [
     name: 'POS receipt',
     routeFile: 'src/app/pos-receipt.tsx',
     screen: component('PosReceiptScreen', 'src/features/pos/PosReceiptScreen.tsx'),
-    components: [ui.screen, ui.header, ui.button, ui.syncBadge, component('CompanyLogo', 'src/components/company/CompanyLogo.tsx')],
+    components: [
+      ui.screen,
+      ui.header,
+      ui.button,
+      ui.syncBadge,
+      component('CompanyLogo', 'src/components/company/CompanyLogo.tsx'),
+    ],
   },
   {
     routeKey: 'preferences',
@@ -252,7 +292,10 @@ const definitions: ScreenDefinition[] = [
     routeKey: 'stock-journal/edit',
     name: 'Stock journal editor',
     routeFile: 'src/app/stock-journal/edit.tsx',
-    screen: component('StockJournalComposerScreen', 'src/features/inventory/StockJournalComposerScreen.tsx'),
+    screen: component(
+      'StockJournalComposerScreen',
+      'src/features/inventory/StockJournalComposerScreen.tsx',
+    ),
     components: [ui.screen, ui.header, ui.field, ui.button, ui.syncBadge],
   },
   {

@@ -1,6 +1,7 @@
 import {
   canCreateMobileParty,
   canCreateMobileInvoice,
+  canCreateMobileQuotation,
   canManageMobileInvoicePayments,
   canPostMobileInvoice,
   hasOwnerRole,
@@ -12,12 +13,14 @@ describe('mobile invoice access', () => {
   });
 
   it('uses the login role while bootstrap is missing or stale', () => {
-    expect(canCreateMobileInvoice({
-      sessionRole: 'Owner',
-      bootstrapRole: undefined,
-      permissions: [],
-      pushableTables: [],
-    })).toBe(true);
+    expect(
+      canCreateMobileInvoice({
+        sessionRole: 'Owner',
+        bootstrapRole: undefined,
+        permissions: [],
+        pushableTables: [],
+      }),
+    ).toBe(true);
   });
 
   it('uses the bootstrap owner role when the login payload has no role', () => {
@@ -29,12 +32,20 @@ describe('mobile invoice access', () => {
     expect(canCreateMobileInvoice({ permissions: [' MOBILE.SYNC.WRITE.INVOICES '] })).toBe(true);
   });
 
+  it('allows quotation drafts only through quotation or invoice-write access', () => {
+    expect(canCreateMobileQuotation({ pushableTables: ['quotations'] })).toBe(true);
+    expect(canCreateMobileQuotation({ permissions: ['mobile.sync.write.invoices'] })).toBe(true);
+    expect(canCreateMobileQuotation({ pushableTables: ['vouchers'] })).toBe(false);
+  });
+
   it('does not treat an unrelated role or permission as invoice-create access', () => {
-    expect(canCreateMobileInvoice({
-      sessionRole: 'accountant',
-      permissions: ['accounting.view'],
-      pushableTables: ['customers'],
-    })).toBe(false);
+    expect(
+      canCreateMobileInvoice({
+        sessionRole: 'accountant',
+        permissions: ['accounting.view'],
+        pushableTables: ['customers'],
+      }),
+    ).toBe(false);
   });
 
   it('allows an owner to create customers and vendors without a bootstrap table list', () => {
@@ -60,11 +71,16 @@ describe('mobile invoice access', () => {
   });
 
   it('rejects party creation without owner, matching table, or CRM permission', () => {
-    expect(canCreateMobileParty({
-      sessionRole: 'accountant',
-      permissions: ['accounting.view'],
-      pushableTables: ['vouchers'],
-    }, 'customers')).toBe(false);
+    expect(
+      canCreateMobileParty(
+        {
+          sessionRole: 'accountant',
+          permissions: ['accounting.view'],
+          pushableTables: ['vouchers'],
+        },
+        'customers',
+      ),
+    ).toBe(false);
   });
 
   it('gives a normalized owner post and payment access', () => {
