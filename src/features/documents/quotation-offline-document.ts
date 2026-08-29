@@ -1,7 +1,7 @@
 import type { LocalRecord } from '@/database/repository';
 import { parseFiniteDecimal, roundToTwoDecimals } from '@/features/documents/invoice-draft';
 import { sanitizeInvoicePdfFileName } from '@/features/documents/offline-invoice-pdf';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 
 const VAT_RATE = 7.5;
 
@@ -148,7 +148,7 @@ export function buildOfflineQuotationDocument(
       item.name ??
         item.product_name ??
         (product
-          ? entityName('products', product.data)
+          ? recordName('products', product.data)
           : (item.description ?? 'Product or service')),
     ).trim();
     const quantity = finite(item.quantity);
@@ -222,7 +222,7 @@ export function buildOfflineQuotationDocument(
         record.data.party_name ??
           record.data.customer_name ??
           record.data.vendor_name ??
-          (party ? entityName(partyKind, party.data) : ''),
+          (party ? recordName(partyKind, party.data) : ''),
       ).trim() || 'Party not available',
     partyEmail: String(record.data.party_email ?? party?.data.email ?? '').trim(),
     partyPhone: String(

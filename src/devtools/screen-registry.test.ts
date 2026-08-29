@@ -44,16 +44,19 @@ describe('development screen registry', () => {
   });
 
   it('creates paste-ready context with absolute Windows file paths', () => {
-    const screen = resolveDevScreen('entities/[kind]/edit', '/entities/customers/edit');
-    const context = createAiScreenContext(screen, '/entities/customers/edit', {
-      kind: 'customers',
+    const screen = resolveDevScreen('inventory/[kind]/edit', '/inventory/products/edit');
+    const context = createAiScreenContext(screen, '/inventory/products/edit', {
+      kind: 'products',
     });
 
-    expect(context).toContain('Main component: EntityFormScreen');
+    expect(context).toContain('Main component: InventoryRecordFormRoute');
     expect(context).toContain(
-      'C:\\laragon\\www\\ballie_mobile\\src\\features\\entities\\EntityFormScreen.tsx',
+      'C:\\laragon\\www\\ballie_mobile\\src\\app\\inventory\\[kind]\\edit.tsx',
     );
-    expect(context).toContain('- kind: customers');
+    expect(context).toContain(
+      'C:\\laragon\\www\\ballie_mobile\\src\\features\\inventory\\ProductFormScreen.tsx',
+    );
+    expect(context).toContain('- kind: products');
     expect(context).toContain('Requested change:');
     expect(absoluteSourcePath('src/app/index.tsx')).toBe(
       'C:\\laragon\\www\\ballie_mobile\\src\\app\\index.tsx',

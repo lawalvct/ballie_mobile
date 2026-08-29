@@ -36,7 +36,7 @@ import {
   type DocumentKind,
   type DraftLine,
 } from '@/features/documents/document-config';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -245,12 +245,12 @@ export function DocumentListScreen() {
       const customerReference = record.data.customer_sync_uuid ?? record.data.customer_id;
       if (customerReference !== null && customerReference !== undefined) {
         const customer = partyByReference.customers.get(String(customerReference));
-        if (customer) return entityName('customers', customer.data);
+        if (customer) return recordName('customers', customer.data);
       }
       const vendorReference = record.data.vendor_sync_uuid ?? record.data.vendor_id;
       if (vendorReference !== null && vendorReference !== undefined) {
         const vendor = partyByReference.vendors.get(String(vendorReference));
-        if (vendor) return entityName('vendors', vendor.data);
+        if (vendor) return recordName('vendors', vendor.data);
       }
       return 'Party not available';
     },

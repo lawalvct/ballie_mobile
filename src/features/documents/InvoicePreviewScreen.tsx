@@ -39,7 +39,7 @@ import {
   shareOfflineInvoicePdf,
 } from '@/features/documents/offline-invoice-pdf';
 import { getInvoiceDraft } from '@/features/documents/invoice-draft-repository';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { loadCachedCompanyLogoDataUri } from '@/storage/company-logo-cache';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -153,7 +153,7 @@ function enrichRecordForPreview(
   if (party) {
     const kind = party === vendor ? 'vendors' : 'customers';
     if (!String(data.party_name ?? '').trim()) {
-      data.party_name = entityName(kind, party.data);
+      data.party_name = recordName(kind, party.data);
     }
     if (!String(data.party_email ?? '').trim()) {
       data.party_email = String(party.data.email ?? '');
@@ -179,7 +179,7 @@ function enrichRecordForPreview(
       item.product_sync_uuid,
       item.product_id,
     );
-    return product ? { ...item, name: entityName('products', product.data) } : item;
+    return product ? { ...item, name: recordName('products', product.data) } : item;
   });
 
   const sourceAdjustments = Array.isArray(data.additional_ledger_accounts)

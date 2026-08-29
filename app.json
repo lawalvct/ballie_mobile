@@ -86,7 +86,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Ballie to scan your workplace attendance QR code."
+          "cameraPermission": "Allow Ballie to scan QR codes and photograph products for your catalogue.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Ballie to choose product photos for your catalogue.",
+          "cameraPermission": "Allow Ballie to scan QR codes and photograph products for your catalogue.",
+          "microphonePermission": false
         }
       ],
       [

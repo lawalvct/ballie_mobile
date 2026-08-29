@@ -1,6 +1,6 @@
-export type EntityKind = 'customers' | 'vendors' | 'products' | 'units' | 'product_categories';
+export type RecordKind = 'customers' | 'vendors' | 'products' | 'units' | 'product_categories';
 
-export type EntityField = {
+export type RecordField = {
   key: string;
   label: string;
   required?: boolean;
@@ -10,17 +10,20 @@ export type EntityField = {
   placeholder?: string;
 };
 
-export type EntityConfig = {
-  table: EntityKind;
+export type RecordConfig = {
+  table: RecordKind;
   title: string;
   singular: string;
   module: 'crm' | 'inventory';
-  fields: EntityField[];
+  fields: RecordField[];
 };
 
-export const entityConfigs: Record<EntityKind, EntityConfig> = {
+export const recordConfigs: Record<RecordKind, RecordConfig> = {
   customers: {
-    table: 'customers', title: 'Customers', singular: 'customer', module: 'crm',
+    table: 'customers',
+    title: 'Customers',
+    singular: 'customer',
+    module: 'crm',
     fields: [
       { key: 'first_name', label: 'First name', required: true },
       { key: 'last_name', label: 'Last name' },
@@ -33,7 +36,10 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
     ],
   },
   vendors: {
-    table: 'vendors', title: 'Vendors', singular: 'vendor', module: 'crm',
+    table: 'vendors',
+    title: 'Vendors',
+    singular: 'vendor',
+    module: 'crm',
     fields: [
       { key: 'first_name', label: 'First name', required: true },
       { key: 'last_name', label: 'Last name' },
@@ -46,7 +52,10 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
     ],
   },
   products: {
-    table: 'products', title: 'Products & services', singular: 'product', module: 'inventory',
+    table: 'products',
+    title: 'Products & services',
+    singular: 'product',
+    module: 'inventory',
     fields: [
       { key: 'name', label: 'Name', required: true },
       { key: 'sku', label: 'SKU' },
@@ -57,7 +66,10 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
     ],
   },
   units: {
-    table: 'units', title: 'Units', singular: 'unit', module: 'inventory',
+    table: 'units',
+    title: 'Units',
+    singular: 'unit',
+    module: 'inventory',
     fields: [
       { key: 'name', label: 'Unit name', required: true },
       { key: 'symbol', label: 'Symbol' },
@@ -65,7 +77,10 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
     ],
   },
   product_categories: {
-    table: 'product_categories', title: 'Categories', singular: 'category', module: 'inventory',
+    table: 'product_categories',
+    title: 'Categories',
+    singular: 'category',
+    module: 'inventory',
     fields: [
       { key: 'name', label: 'Category name', required: true },
       { key: 'description', label: 'Description', multiline: true },
@@ -73,11 +88,11 @@ export const entityConfigs: Record<EntityKind, EntityConfig> = {
   },
 };
 
-export function isEntityKind(value: string): value is EntityKind {
-  return value in entityConfigs;
+export function isRecordKind(value: string): value is RecordKind {
+  return value in recordConfigs;
 }
 
-export function entityName(kind: EntityKind, data: Record<string, unknown>): string {
+export function recordName(kind: RecordKind, data: Record<string, unknown>): string {
   if (kind === 'customers' || kind === 'vendors') {
     const person = [data.first_name, data.last_name].filter(Boolean).join(' ');
     return String(data.company_name || person || 'Unnamed');

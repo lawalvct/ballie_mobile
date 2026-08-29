@@ -161,7 +161,7 @@ export function CrmScreen() {
               ? 'Profiles, balances, statements and offline updates'
               : 'Profiles, balances and statements available offline',
             icon: UsersRound,
-            href: '/entities/customers' as Href,
+            href: '/crm/customers' as Href,
             color: colors.pink,
             soft: colors.pinkSoft,
           },
@@ -175,7 +175,7 @@ export function CrmScreen() {
               ? 'Supplier contacts, payables and offline updates'
               : 'Supplier contacts and payables available offline',
             icon: Store,
-            href: '/entities/vendors' as Href,
+            href: '/crm/vendors' as Href,
             color: colors.orange,
             soft: colors.orangeSoft,
           },
@@ -249,7 +249,7 @@ export function CrmScreen() {
             caption: 'Create a customer profile',
             icon: UserPlus,
             href: {
-              pathname: '/entities/[kind]/edit',
+              pathname: '/crm/[kind]/edit',
               params: { kind: 'customers' },
             } as Href,
             color: colors.pink,
@@ -264,7 +264,7 @@ export function CrmScreen() {
             caption: 'Create a supplier profile',
             icon: Store,
             href: {
-              pathname: '/entities/[kind]/edit',
+              pathname: '/crm/[kind]/edit',
               params: { kind: 'vendors' },
             } as Href,
             color: colors.orange,
@@ -348,7 +348,7 @@ export function CrmScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !pullable.has('customers') }}
           disabled={!pullable.has('customers')}
-          onPress={() => router.push('/entities/customers' as Href)}
+          onPress={() => router.push('/crm/customers' as Href)}
           style={({ pressed }) => [
             styles.statCard,
             !pullable.has('customers') && styles.disabled,
@@ -369,7 +369,7 @@ export function CrmScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !pullable.has('vendors') }}
           disabled={!pullable.has('vendors')}
-          onPress={() => router.push('/entities/vendors' as Href)}
+          onPress={() => router.push('/crm/vendors' as Href)}
           style={({ pressed }) => [
             styles.statCard,
             !pullable.has('vendors') && styles.disabled,
@@ -390,7 +390,7 @@ export function CrmScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !pullable.has('customers') }}
           disabled={!pullable.has('customers')}
-          onPress={() => router.push('/entities/customers' as Href)}
+          onPress={() => router.push('/crm/customers' as Href)}
           style={({ pressed }) => [
             styles.statCard,
             !pullable.has('customers') && styles.disabled,
@@ -418,7 +418,7 @@ export function CrmScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !pullable.has('vendors') }}
           disabled={!pullable.has('vendors')}
-          onPress={() => router.push('/entities/vendors' as Href)}
+          onPress={() => router.push('/crm/vendors' as Href)}
           style={({ pressed }) => [
             styles.statCard,
             !pullable.has('vendors') && styles.disabled,

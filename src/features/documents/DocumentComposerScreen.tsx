@@ -84,7 +84,7 @@ import {
   downloadOfficialQuotationPdf,
   quotationPdfFileName,
 } from '@/features/documents/quotation-pdf';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { loadCachedCompanyLogoDataUri } from '@/storage/company-logo-cache';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -311,7 +311,7 @@ export function DocumentComposerScreen() {
               name: String(
                 data.name ??
                   data.product_name ??
-                  (product ? entityName('products', product.data) : 'Product or service'),
+                  (product ? recordName('products', product.data) : 'Product or service'),
               ),
               description: String(
                 data.description ??
@@ -365,7 +365,7 @@ export function DocumentComposerScreen() {
   const partyRows = partyKind === 'vendor' ? vendors : customers;
   const selectedParty = partyRows.find((item) => item.syncUuid === partySyncUuid) ?? null;
   const selectedPartyName = selectedParty
-    ? entityName(partyKind === 'vendor' ? 'vendors' : 'customers', selectedParty.data)
+    ? recordName(partyKind === 'vendor' ? 'vendors' : 'customers', selectedParty.data)
     : String(
         record?.data.vendor_name ?? record?.data.customer_name ?? record?.data.party_name ?? '',
       );
@@ -458,7 +458,7 @@ export function DocumentComposerScreen() {
         {
           key: Crypto.randomUUID(),
           productSyncUuid: product.syncUuid,
-          name: entityName('products', product.data),
+          name: recordName('products', product.data),
           description: String(product.data.description ?? product.data.name ?? ''),
           quantity: '1',
           rate: String(
@@ -1389,8 +1389,8 @@ export function DocumentComposerScreen() {
             renderItem={({ item }) => {
               const isProduct = selector === 'product';
               const title = isProduct
-                ? entityName('products', item.data)
-                : entityName(partyKind === 'vendor' ? 'vendors' : 'customers', item.data);
+                ? recordName('products', item.data)
+                : recordName(partyKind === 'vendor' ? 'vendors' : 'customers', item.data);
               const subtitle = isProduct
                 ? `${String(item.data.sku ?? item.data.type ?? 'Item')} · ${money(
                     Number(item.data.sales_rate ?? item.data.selling_price ?? item.data.mrp ?? 0),

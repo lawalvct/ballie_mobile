@@ -114,12 +114,12 @@ export function HomeScreen() {
     {
       ...overview[1],
       value: snapshot?.summary.total_customers ?? '—',
-      href: { pathname: '/entities/[kind]' as const, params: { kind: 'customers' } },
+      href: { pathname: '/crm/[kind]' as const, params: { kind: 'customers' } },
     },
     {
       ...overview[2],
       value: snapshot?.summary.total_products ?? '—',
-      href: { pathname: '/entities/[kind]' as const, params: { kind: 'products' } },
+      href: { pathname: '/inventory/[kind]' as const, params: { kind: 'products' } },
     },
     {
       ...overview[3],
@@ -128,10 +128,10 @@ export function HomeScreen() {
     },
   ];
   const receivablesHref = pullable.has('customers')
-    ? ('/entities/customers' as Href)
+    ? ('/crm/customers' as Href)
     : ('/(tabs)/accounting' as Href);
   const payablesHref = pullable.has('vendors')
-    ? ('/entities/vendors' as Href)
+    ? ('/crm/vendors' as Href)
     : ('/(tabs)/accounting' as Href);
   const draftDetails = latestInvoiceDraft
     ? homeInvoiceDraftDetails(latestInvoiceDraft.payload, latestInvoiceDraft.updatedAt)
@@ -403,7 +403,7 @@ export function HomeScreen() {
               <Pressable
                 accessibilityLabel={`${lowStockCount} low-stock products`}
                 accessibilityRole="button"
-                onPress={() => router.push('/entities/products' as Href)}
+                onPress={() => router.push('/inventory/products' as Href)}
                 style={({ pressed }) => [styles.alert, pressed && styles.pressed]}
               >
                 <View style={styles.alertIcon}>

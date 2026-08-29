@@ -282,13 +282,20 @@ export async function getSyncCounts(scopeKey: string): Promise<{
      FROM outbox_v2 WHERE scope_key = ?`,
     scopeKey,
   );
+  const media = await db.getFirstAsync<{ pending: number; failed: number }>(
+    `SELECT
+      SUM(CASE WHEN status IN ('pending', 'uploading') THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+     FROM product_media_outbox WHERE scope_key = ?`,
+    scopeKey,
+  );
   const conflict = await db.getFirstAsync<{ total: number }>(
     'SELECT COUNT(*) AS total FROM sync_conflicts_v2 WHERE scope_key = ? AND resolved_at IS NULL',
     scopeKey,
   );
   return {
-    pending: Number(outbox?.pending ?? 0),
-    failed: Number(outbox?.failed ?? 0),
+    pending: Number(outbox?.pending ?? 0) + Number(media?.pending ?? 0),
+    failed: Number(outbox?.failed ?? 0) + Number(media?.failed ?? 0),
     conflicts: Number(conflict?.total ?? 0),
   };
 }
@@ -320,7 +327,19 @@ export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
       FROM outbox_v2 WHERE scope_key = ? AND status <> 'sent' ORDER BY updated_at DESC LIMIT 500`,
     scopeKey,
   );
-  return rows.map((row) => ({
+  const media = await db.getAllAsync<{
+    client_media_uuid: string;
+    product_sync_uuid: string;
+    status: string;
+    attempts: number;
+    last_error: string | null;
+    updated_at: string;
+  }>(
+    `SELECT client_media_uuid, product_sync_uuid, status, attempts, last_error, updated_at
+     FROM product_media_outbox WHERE scope_key = ? ORDER BY updated_at DESC LIMIT 500`,
+    scopeKey,
+  );
+  return [...rows.map((row) => ({
     id: row.client_mutation_id,
     table: row.table_name,
     action: row.action,
@@ -329,7 +348,16 @@ export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
     attempts: row.attempts,
     error: row.last_error,
     updatedAt: row.updated_at,
-  }));
+  })), ...media.map((row) => ({
+    id: `media:${row.client_media_uuid}`,
+    table: 'products',
+    action: 'upload photo',
+    syncUuid: row.product_sync_uuid,
+    status: row.status,
+    attempts: row.attempts,
+    error: row.last_error,
+    updatedAt: row.updated_at,
+  }))].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
 export type ConflictItem = {
@@ -366,6 +394,12 @@ export async function retryFailedOutbox(scopeKey: string): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
     `UPDATE outbox_v2 SET status = 'pending', last_error = NULL, updated_at = ?
+     WHERE scope_key = ? AND status = 'failed'`,
+    new Date().toISOString(),
+    scopeKey,
+  );
+  await db.runAsync(
+    `UPDATE product_media_outbox SET status = 'pending', last_error = NULL, updated_at = ?
      WHERE scope_key = ? AND status = 'failed'`,
     new Date().toISOString(),
     scopeKey,

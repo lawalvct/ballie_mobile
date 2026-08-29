@@ -10,7 +10,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Screen } from '@/components/ui/Screen';
 import { getRecord, listRecords, saveOfflineCreateOnlyRecord, type LocalRecord } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius } from '@/theme/tokens';
@@ -56,7 +56,7 @@ export function PhysicalStockComposerScreen() {
     });
   }, [scopeKey, syncUuid]);
 
-  const addProduct = (product: LocalRecord) => setLines((current) => current.some((line) => line.productSyncUuid === product.syncUuid) ? current : [...current, { productSyncUuid: product.syncUuid, name: entityName('products', product.data), observedBookQuantity: Number(product.data.current_stock ?? product.data.quantity ?? 0), physicalQuantity: String(product.data.current_stock ?? product.data.quantity ?? 0), remarks: '' }]);
+  const addProduct = (product: LocalRecord) => setLines((current) => current.some((line) => line.productSyncUuid === product.syncUuid) ? current : [...current, { productSyncUuid: product.syncUuid, name: recordName('products', product.data), observedBookQuantity: Number(product.data.current_stock ?? product.data.quantity ?? 0), physicalQuantity: String(product.data.current_stock ?? product.data.quantity ?? 0), remarks: '' }]);
   const save = async () => {
     if (!scopeKey || !canEdit) return;
     if (!lines.length) { Alert.alert('Add products', 'A physical count needs at least one product.'); return; }
@@ -80,7 +80,7 @@ export function PhysicalStockComposerScreen() {
     <View style={styles.card}><FormField label="Count date (YYYY-MM-DD)" value={date} onChangeText={setDate} editable={canEdit} /><FormField label="Reference" value={reference} onChangeText={setReference} editable={canEdit} /><FormField label="Count notes" value={remarks} onChangeText={setRemarks} multiline editable={canEdit} /></View>
     <Text style={styles.section}>Location (optional)</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}><Pressable disabled={!canEdit} onPress={() => setLocationUuid('')} style={[styles.chip, !locationUuid && styles.chipSelected]}><Text style={styles.chipText}>All stock</Text></Pressable>{locations.map((location) => <Pressable key={location.syncUuid} disabled={!canEdit} onPress={() => setLocationUuid(location.syncUuid)} style={[styles.chip, locationUuid === location.syncUuid && styles.chipSelected]}><Text style={styles.chipText}>{String(location.data.name ?? 'Location')}</Text></Pressable>)}</ScrollView>
     <Text style={styles.section}>Counted products</Text>{lines.map((line, index) => <View key={line.productSyncUuid} style={styles.line}><View style={styles.lineHeader}><View style={styles.lineCopy}><Text style={styles.lineTitle}>{line.name}</Text><Text style={styles.book}>Book quantity when captured: {line.observedBookQuantity.toLocaleString()}</Text></View>{canEdit ? <Pressable onPress={() => setLines((current) => current.filter((_, position) => position !== index))}><Minus size={18} color={colors.danger} /></Pressable> : null}</View><FormField label="Physical quantity" value={line.physicalQuantity} onChangeText={(value) => setLines((current) => current.map((item, position) => position === index ? { ...item, physicalQuantity: value } : item))} keyboardType="decimal-pad" editable={canEdit} /><FormField label="Line note" value={line.remarks} onChangeText={(value) => setLines((current) => current.map((item, position) => position === index ? { ...item, remarks: value } : item))} editable={canEdit} /></View>)}
-    {canEdit ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.products}>{products.map((product) => <Pressable key={product.syncUuid} onPress={() => addProduct(product)} style={styles.product}><PackagePlus size={18} color={colors.primary} /><View style={styles.productCopy}><Text numberOfLines={1} style={styles.productText}>{entityName('products', product.data)}</Text><Text style={styles.productStock}>Book: {Number(product.data.current_stock ?? product.data.quantity ?? 0).toLocaleString()}</Text></View></Pressable>)}</ScrollView> : null}
+    {canEdit ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.products}>{products.map((product) => <Pressable key={product.syncUuid} onPress={() => addProduct(product)} style={styles.product}><PackagePlus size={18} color={colors.primary} /><View style={styles.productCopy}><Text numberOfLines={1} style={styles.productText}>{recordName('products', product.data)}</Text><Text style={styles.productStock}>Book: {Number(product.data.current_stock ?? product.data.quantity ?? 0).toLocaleString()}</Text></View></Pressable>)}</ScrollView> : null}
     {canEdit ? <Button label="Save physical count" loading={saving} disabled={!lines.length} style={styles.button} onPress={() => void save()} /> : null}
   </Screen>;
 }

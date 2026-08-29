@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -356,7 +356,7 @@ export function CrmReportScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !customersAvailable }}
           disabled={!customersAvailable}
-          onPress={() => router.push('/entities/customers')}
+          onPress={() => router.push('/crm/customers' as Href)}
           style={({ pressed }) => [styles.positionCard, pressed && styles.pressed]}
         >
           <View style={[styles.positionIcon, { backgroundColor: colors.secondarySoft }]}>
@@ -382,7 +382,7 @@ export function CrmReportScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !vendorsAvailable }}
           disabled={!vendorsAvailable}
-          onPress={() => router.push('/entities/vendors')}
+          onPress={() => router.push('/crm/vendors' as Href)}
           style={({ pressed }) => [styles.positionCard, pressed && styles.pressed]}
         >
           <View style={[styles.positionIcon, { backgroundColor: colors.warningSoft }]}>
@@ -417,7 +417,7 @@ export function CrmReportScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !customersAvailable }}
           disabled={!customersAvailable}
-          onPress={() => router.push('/entities/customers')}
+          onPress={() => router.push('/crm/customers' as Href)}
           style={({ pressed }) => [styles.relationshipStat, pressed && styles.relationshipPressed]}
         >
           <View style={[styles.relationshipIcon, { backgroundColor: colors.pinkSoft }]}>
@@ -439,7 +439,7 @@ export function CrmReportScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !vendorsAvailable }}
           disabled={!vendorsAvailable}
-          onPress={() => router.push('/entities/vendors')}
+          onPress={() => router.push('/crm/vendors' as Href)}
           style={({ pressed }) => [styles.relationshipStat, pressed && styles.relationshipPressed]}
         >
           <View style={[styles.relationshipIcon, { backgroundColor: colors.orangeSoft }]}>
@@ -573,7 +573,7 @@ export function CrmReportScreen() {
               key={customer.syncUuid}
               onPress={() =>
                 router.push({
-                  pathname: '/entities/[kind]/edit',
+                  pathname: '/crm/[kind]/edit',
                   params: { kind: 'customers', syncUuid: customer.syncUuid },
                 })
               }
@@ -648,7 +648,7 @@ export function CrmReportScreen() {
               key={customer.syncUuid}
               onPress={() =>
                 router.push({
-                  pathname: '/entities/[kind]/edit',
+                  pathname: '/crm/[kind]/edit',
                   params: { kind: 'customers', syncUuid: customer.syncUuid },
                 })
               }

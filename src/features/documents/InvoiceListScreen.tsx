@@ -50,7 +50,7 @@ import {
   type InvoiceDraft,
 } from '@/features/documents/invoice-draft-repository';
 import { canCreateMobileInvoice } from '@/features/documents/invoice-permissions';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -200,7 +200,7 @@ export function InvoiceListScreen() {
       const source = classification.partyKind === 'vendor' ? vendors : customers;
       const party = source.find((item) => item.syncUuid === uuid);
       if (party)
-        return entityName(
+        return recordName(
           classification.partyKind === 'vendor' ? 'vendors' : 'customers',
           party.data,
         );

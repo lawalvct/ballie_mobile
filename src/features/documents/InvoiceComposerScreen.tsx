@@ -85,7 +85,7 @@ import {
   resetInvoiceTaxRatePullState,
   type InvoiceReferenceCatalog,
 } from '@/features/documents/invoice-reference-catalog';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -499,7 +499,7 @@ export function InvoiceComposerScreen() {
   const partyRows = partyKind === 'vendor' ? vendors : customers;
   const selectedParty = partyRows.find((item) => item.syncUuid === partySyncUuid) ?? null;
   const selectedPartyName = selectedParty
-    ? entityName(partyKind === 'vendor' ? 'vendors' : 'customers', selectedParty.data)
+    ? recordName(partyKind === 'vendor' ? 'vendors' : 'customers', selectedParty.data)
     : String(record?.data.party_name ?? '');
   const selectedPartyEmail = String(
     selectedParty?.data.email ?? record?.data.party_email ?? '',
@@ -647,7 +647,7 @@ export function InvoiceComposerScreen() {
         : product.data.sales_rate ?? product.data.selling_price ?? product.data.mrp ?? 0;
       return [...current, {
         productSyncUuid: product.syncUuid,
-        name: entityName('products', product.data),
+        name: recordName('products', product.data),
         description: String(product.data.description ?? product.data.name ?? ''),
         quantity: '1',
         rate: String(rate),
@@ -1133,9 +1133,9 @@ export function InvoiceComposerScreen() {
             const isParty = selector === 'party';
             const isProduct = selector === 'product';
             const title = isParty
-              ? entityName(partyKind === 'vendor' ? 'vendors' : 'customers', item.data)
+              ? recordName(partyKind === 'vendor' ? 'vendors' : 'customers', item.data)
               : isProduct
-                ? entityName('products', item.data)
+                ? recordName('products', item.data)
                 : String(item.data.name ?? item.data.code ?? 'Ledger account');
             const subtitle = isParty
               ? [item.data.email, item.data.phone].filter(Boolean).join(' · ') || 'Available offline'

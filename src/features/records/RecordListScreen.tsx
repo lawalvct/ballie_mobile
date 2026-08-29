@@ -32,11 +32,11 @@ import { Screen } from '@/components/ui/Screen';
 import { listAllRecords, type LocalRecord, type LocalSyncStatus } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import {
-  entityConfigs,
-  entityName,
-  isEntityKind,
-  type EntityKind,
-} from '@/features/entities/entity-config';
+  isRecordKind,
+  recordConfigs,
+  recordName,
+  type RecordKind,
+} from '@/features/records/record-config';
 import { canCreateMobileParty } from '@/features/documents/invoice-permissions';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -61,14 +61,14 @@ function primitiveText(value: unknown): string | null {
   return null;
 }
 
-function entityNameFromRecord(record: LocalRecord): string {
+function recordNameFromRecord(record: LocalRecord): string {
   const data = record.data;
   const person = [data.first_name, data.last_name].filter(Boolean).join(' ');
   return String(data.company_name || person || data.name || 'Unnamed');
 }
 
 function searchText(record: LocalRecord): string {
-  return [entityNameFromRecord(record), ...Object.values(record.data)]
+  return [recordNameFromRecord(record), ...Object.values(record.data)]
     .map(primitiveText)
     .filter((value): value is string => Boolean(value))
     .join(' ')
@@ -86,7 +86,7 @@ function recordNeedsSync(record: LocalRecord): boolean {
   return record.syncStatus !== 'synced';
 }
 
-function partyType(kind: EntityKind, record: LocalRecord): Exclude<PartyTypeFilter, 'all'> {
+function partyType(kind: RecordKind, record: LocalRecord): Exclude<PartyTypeFilter, 'all'> {
   const explicitType = String(
     kind === 'vendors' ? (record.data.vendor_type ?? '') : (record.data.customer_type ?? ''),
   ).toLocaleLowerCase();
@@ -122,7 +122,7 @@ function safeNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function rowDetails(kind: EntityKind, record: LocalRecord): string {
+function rowDetails(kind: RecordKind, record: LocalRecord): string {
   const { data } = record;
   if (kind === 'customers' || kind === 'vendors') {
     const contacts = [data.email, data.phone].map(primitiveText).filter(Boolean);
@@ -142,11 +142,12 @@ function rowDetails(kind: EntityKind, record: LocalRecord): string {
   return String(data.description || 'No category details');
 }
 
-export function EntityListScreen() {
+export function RecordListScreen() {
   const { colors, styles } = useThemedStyles(createStyles);
   const { kind: rawKind } = useLocalSearchParams<{ kind: string }>();
-  const kind: EntityKind = isEntityKind(rawKind ?? '') ? (rawKind as EntityKind) : 'customers';
-  const config = entityConfigs[kind];
+  const kind: RecordKind = isRecordKind(rawKind ?? '') ? (rawKind as RecordKind) : 'customers';
+  const config = recordConfigs[kind];
+  const editPathname = config.module === 'crm' ? '/crm/[kind]/edit' : '/inventory/[kind]/edit';
   const session = useAuthStore((state) => state.session);
   const bootstrap = useSyncStore((state) => state.bootstrap);
   const sync = useSyncStore((state) => state.sync);
@@ -287,7 +288,7 @@ export function EntityListScreen() {
             <Pressable
               accessibilityLabel={`Add ${config.singular}`}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/entities/[kind]/edit', params: { kind } })}
+              onPress={() => router.push({ pathname: editPathname, params: { kind } })}
               style={({ pressed }) => [styles.add, pressed && styles.pressed]}
             >
               <Plus size={22} color={colors.white} />
@@ -589,7 +590,7 @@ export function EntityListScreen() {
           />
         }
         renderItem={({ item }) => {
-          const name = entityName(kind, item.data);
+          const name = recordName(kind, item.data);
           const active = recordIsActive(item);
           return (
             <Pressable
@@ -597,7 +598,7 @@ export function EntityListScreen() {
               accessibilityRole="button"
               onPress={() =>
                 router.push({
-                  pathname: '/entities/[kind]/edit',
+                  pathname: editPathname,
                   params: { kind, syncUuid: item.syncUuid },
                 })
               }

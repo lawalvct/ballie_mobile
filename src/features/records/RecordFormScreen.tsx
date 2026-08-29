@@ -28,7 +28,7 @@ import { Screen } from '@/components/ui/Screen';
 import { getRecord, saveOfflineRecord, type LocalRecord } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { canCreateMobileParty } from '@/features/documents/invoice-permissions';
-import { entityConfigs, isEntityKind, type EntityKind } from '@/features/entities/entity-config';
+import { isRecordKind, recordConfigs, type RecordKind } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -55,13 +55,13 @@ function clean(value: string | undefined): string | null {
   return value?.trim() || null;
 }
 
-export function EntityFormScreen() {
+export function RecordFormScreen() {
   const { colors, styles } = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ kind: string; syncUuid?: string | string[] }>();
-  const kind: EntityKind = isEntityKind(params.kind ?? '')
-    ? (params.kind as EntityKind)
+  const kind: RecordKind = isRecordKind(params.kind ?? '')
+    ? (params.kind as RecordKind)
     : 'customers';
-  const config = entityConfigs[kind];
+  const config = recordConfigs[kind];
   const recordId = routeValue(params.syncUuid);
   const partyKind: PartyKind | null = kind === 'customers' || kind === 'vendors' ? kind : null;
   const isParty = partyKind !== null;

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { listRecords, saveOfflineCreateOnlyRecord, type LocalRecord } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
-import { entityName } from '@/features/entities/entity-config';
+import { recordName } from '@/features/records/record-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -84,7 +84,7 @@ export function PosScreen() {
       .catch(() => undefined);
   }, [auth, scopeKey]);
   const visibleProducts = products.filter((product) =>
-    `${entityName('products', product.data)} ${product.data.sku ?? ''} ${product.data.barcode ?? ''}`
+    `${recordName('products', product.data)} ${product.data.sku ?? ''} ${product.data.barcode ?? ''}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -208,7 +208,7 @@ export function PosScreen() {
         quantity: line.quantity,
         unit_price: price(line.product),
         discount_amount: Math.min(line.discount, price(line.product) * line.quantity),
-        product_name: entityName('products', line.product.data),
+        product_name: recordName('products', line.product.data),
         sku: line.product.data.sku ?? null,
         tax_rate: Number(line.product.data.tax_rate ?? 0),
       })),
@@ -315,7 +315,7 @@ export function PosScreen() {
           <Pressable key={product.syncUuid} onPress={() => add(product)} style={styles.product}>
             <ShoppingBag size={20} color={colors.primary} />
             <Text numberOfLines={2} style={styles.productName}>
-              {entityName('products', product.data)}
+              {recordName('products', product.data)}
             </Text>
             <Text style={styles.productPrice}>
               {currency}
@@ -338,7 +338,7 @@ export function PosScreen() {
             <View style={styles.cartLine}>
               <View style={styles.cartCopy}>
                 <Text numberOfLines={1} style={styles.itemTitle}>
-                  {entityName('products', line.product.data)}
+                  {recordName('products', line.product.data)}
                 </Text>
                 <Text style={styles.itemMeta}>
                   {currency}
@@ -404,7 +404,7 @@ export function PosScreen() {
             style={[styles.chip, customerUuid === customer.syncUuid && styles.chipSelected]}
           >
             <Text numberOfLines={1} style={styles.chipText}>
-              {entityName('customers', customer.data)}
+              {recordName('customers', customer.data)}
             </Text>
           </Pressable>
         ))}

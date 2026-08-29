@@ -105,7 +105,7 @@ export function AccountingScreen() {
       icon: ArrowDownLeft,
       color: colors.secondary,
       soft: colors.secondarySoft,
-      href: '/entities/customers',
+      href: '/crm/customers' as Href,
     },
     {
       label: 'Payables',
@@ -114,7 +114,7 @@ export function AccountingScreen() {
       icon: ArrowUpRight,
       color: colors.orange,
       soft: colors.orangeSoft,
-      href: '/entities/vendors',
+      href: '/crm/vendors' as Href,
     },
     {
       label: 'Net profit',
