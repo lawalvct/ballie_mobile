@@ -13,13 +13,22 @@ import { useAuthStore } from '@/stores/auth-store';
 import { type ThemeColors, radius } from '@/theme/tokens';
 import { useThemeStore } from '@/theme/theme-store';
 import { useThemedStyles } from '@/theme/use-theme';
+import { lockAppOrientation } from '@/utils/screen-orientation';
 
 function ProtectedNavigator() {
   const { colors, styles } = useThemedStyles(createStyles);
   const status = useAuthStore((state) => state.status);
   const themeHydrated = useThemeStore((state) => state.hydrated);
   const segments = useSegments();
-  const inAuth = segments[0] === '(auth)';
+  const rootSegment = segments[0];
+  const inAuth = rootSegment === '(auth)';
+
+  useEffect(() => {
+    if (rootSegment !== 'pos') {
+      void lockAppOrientation('portrait');
+    }
+  }, [rootSegment]);
+
   if (status === 'hydrating' || !themeHydrated) return <View style={styles.loading}><ActivityIndicator size="large" color={colors.primary} /></View>;
   if (status === 'signed-out' && !inAuth) return <Redirect href="/(auth)/login" />;
   if (status === 'signed-in' && inAuth) return <Redirect href="/(tabs)" />;
