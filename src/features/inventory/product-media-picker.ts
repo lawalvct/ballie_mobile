@@ -27,6 +27,7 @@ async function imageSize(uri: string): Promise<number> {
 export async function prepareProductImage(
   asset: Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height'>,
   role: ProductMediaRole,
+  subject = 'product',
 ): Promise<ProductMediaDraft> {
   const actions = [] as { resize: { width?: number; height?: number } }[];
   if (asset.width > 1600 || asset.height > 1600) {
@@ -50,7 +51,7 @@ export async function prepareProductImage(
         clientMediaUuid,
         role,
         uri: result.uri,
-        fileName: `product-${clientMediaUuid}.jpg`,
+        fileName: `${subject}-${clientMediaUuid}.jpg`,
         mimeType: 'image/jpeg',
         byteSize,
         width: result.width,
@@ -65,10 +66,13 @@ export async function prepareProductImage(
 
 export async function takeProductPhoto(
   role: ProductMediaRole,
+  subject = 'product',
 ): Promise<ProductMediaDraft | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('Camera access is needed to photograph a product. Enable it in device settings.');
+    throw new Error(
+      `Camera access is needed to photograph a ${subject}. Enable it in device settings.`,
+    );
   }
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
@@ -76,16 +80,19 @@ export async function takeProductPhoto(
     quality: 1,
   });
   if (result.canceled || !result.assets[0]) return null;
-  return await prepareProductImage(result.assets[0], role);
+  return await prepareProductImage(result.assets[0], role, subject);
 }
 
 export async function chooseProductPhotos(
   role: ProductMediaRole,
   limit = 1,
+  subject = 'product',
 ): Promise<ProductMediaDraft[]> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('Photo access is needed to choose product images. Enable it in device settings.');
+    throw new Error(
+      `Photo access is needed to choose ${subject} images. Enable it in device settings.`,
+    );
   }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
@@ -99,7 +106,7 @@ export async function chooseProductPhotos(
   const drafts: ProductMediaDraft[] = [];
   try {
     for (const asset of result.assets.slice(0, Math.max(1, limit))) {
-      drafts.push(await prepareProductImage(asset, role));
+      drafts.push(await prepareProductImage(asset, role, subject));
     }
     return drafts;
   } catch (error) {

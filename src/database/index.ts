@@ -182,6 +182,29 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       ON product_media_outbox (scope_key, product_sync_uuid, role, sort_order);
     INSERT OR IGNORE INTO schema_migrations (version, applied_at)
       VALUES (4, datetime('now'));
+
+    CREATE TABLE IF NOT EXISTS category_image_outbox (
+      scope_key TEXT NOT NULL,
+      client_media_uuid TEXT NOT NULL,
+      category_sync_uuid TEXT NOT NULL,
+      local_uri TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      byte_size INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'uploading', 'failed')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (scope_key, client_media_uuid)
+    );
+    CREATE INDEX IF NOT EXISTS category_image_outbox_pending
+      ON category_image_outbox (scope_key, status, created_at);
+    CREATE INDEX IF NOT EXISTS category_image_outbox_category
+      ON category_image_outbox (scope_key, category_sync_uuid);
+    INSERT OR IGNORE INTO schema_migrations (version, applied_at)
+      VALUES (5, datetime('now'));
   `);
 }
 

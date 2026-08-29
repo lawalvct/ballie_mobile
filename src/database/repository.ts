@@ -289,13 +289,20 @@ export async function getSyncCounts(scopeKey: string): Promise<{
      FROM product_media_outbox WHERE scope_key = ?`,
     scopeKey,
   );
+  const categoryMedia = await db.getFirstAsync<{ pending: number; failed: number }>(
+    `SELECT
+      SUM(CASE WHEN status IN ('pending', 'uploading') THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+     FROM category_image_outbox WHERE scope_key = ?`,
+    scopeKey,
+  );
   const conflict = await db.getFirstAsync<{ total: number }>(
     'SELECT COUNT(*) AS total FROM sync_conflicts_v2 WHERE scope_key = ? AND resolved_at IS NULL',
     scopeKey,
   );
   return {
-    pending: Number(outbox?.pending ?? 0) + Number(media?.pending ?? 0),
-    failed: Number(outbox?.failed ?? 0) + Number(media?.failed ?? 0),
+    pending: Number(outbox?.pending ?? 0) + Number(media?.pending ?? 0) + Number(categoryMedia?.pending ?? 0),
+    failed: Number(outbox?.failed ?? 0) + Number(media?.failed ?? 0) + Number(categoryMedia?.failed ?? 0),
     conflicts: Number(conflict?.total ?? 0),
   };
 }
@@ -339,6 +346,18 @@ export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
      FROM product_media_outbox WHERE scope_key = ? ORDER BY updated_at DESC LIMIT 500`,
     scopeKey,
   );
+  const categoryMedia = await db.getAllAsync<{
+    client_media_uuid: string;
+    category_sync_uuid: string;
+    status: string;
+    attempts: number;
+    last_error: string | null;
+    updated_at: string;
+  }>(
+    `SELECT client_media_uuid, category_sync_uuid, status, attempts, last_error, updated_at
+     FROM category_image_outbox WHERE scope_key = ? ORDER BY updated_at DESC LIMIT 500`,
+    scopeKey,
+  );
   return [...rows.map((row) => ({
     id: row.client_mutation_id,
     table: row.table_name,
@@ -353,6 +372,15 @@ export async function listOutbox(scopeKey: string): Promise<OutboxItem[]> {
     table: 'products',
     action: 'upload photo',
     syncUuid: row.product_sync_uuid,
+    status: row.status,
+    attempts: row.attempts,
+    error: row.last_error,
+    updatedAt: row.updated_at,
+  })), ...categoryMedia.map((row) => ({
+    id: `category-media:${row.client_media_uuid}`,
+    table: 'product_categories',
+    action: 'upload image',
+    syncUuid: row.category_sync_uuid,
     status: row.status,
     attempts: row.attempts,
     error: row.last_error,
@@ -400,6 +428,12 @@ export async function retryFailedOutbox(scopeKey: string): Promise<void> {
   );
   await db.runAsync(
     `UPDATE product_media_outbox SET status = 'pending', last_error = NULL, updated_at = ?
+     WHERE scope_key = ? AND status = 'failed'`,
+    new Date().toISOString(),
+    scopeKey,
+  );
+  await db.runAsync(
+    `UPDATE category_image_outbox SET status = 'pending', last_error = NULL, updated_at = ?
      WHERE scope_key = ? AND status = 'failed'`,
     new Date().toISOString(),
     scopeKey,

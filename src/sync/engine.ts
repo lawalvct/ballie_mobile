@@ -7,6 +7,7 @@ import { sessionScopeKey } from '@/database/scope';
 import { cacheCompanyLogoForOffline } from '@/storage/company-logo-cache';
 import { getCachedSession } from '@/storage/session-vault';
 import { mergePulledRecord, mergePushAcknowledgement, pushError, searchTextFor } from '@/sync/reconciliation';
+import { processCategoryImageOutbox } from '@/sync/category-media';
 import { processProductMediaOutbox } from '@/sync/product-media';
 import { getBootstrap, getCompanyLogoUrl, getDeviceUuid, pullTable, pushMutations, registerDevice } from '@/sync/service';
 import type { BootstrapData, SyncMutation } from '@/sync/types';
@@ -21,7 +22,7 @@ type OutboxRow = {
 };
 
 let activeSync: Promise<BootstrapData | null> | null = null;
-const SUPPORTED_SYNC_SCHEMA_VERSION = 5;
+const SUPPORTED_SYNC_SCHEMA_VERSION = 7;
 
 export function runFullSync(): Promise<BootstrapData | null> {
   activeSync ??= performSync().finally(() => { activeSync = null; });
@@ -71,6 +72,7 @@ async function performSync(): Promise<BootstrapData | null> {
   }).catch(() => null);
   await pushOutbox(scopeKey, tenantSlug, deviceUuid);
   await processProductMediaOutbox(scopeKey, tenantSlug);
+  await processCategoryImageOutbox(scopeKey, tenantSlug);
 
   for (const table of bootstrap.sync.pullable_tables) {
     const state = await db.getFirstAsync<{

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   AlertCircle,
@@ -592,6 +593,10 @@ export function RecordListScreen() {
         renderItem={({ item }) => {
           const name = recordName(kind, item.data);
           const active = recordIsActive(item);
+          const categoryImageUrl =
+            kind === 'product_categories' && typeof item.data.image_url === 'string'
+              ? item.data.image_url.trim()
+              : '';
           return (
             <Pressable
               accessibilityLabel={`Open ${config.singular} ${name}, ${active ? 'active' : 'inactive'}, ${item.syncStatus}`}
@@ -605,7 +610,15 @@ export function RecordListScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={[styles.avatar, { backgroundColor: kindTone.soft }]}>
-                {isCrm ? (
+                {categoryImageUrl ? (
+                  <Image
+                    accessibilityLabel={`${name} category image`}
+                    contentFit="cover"
+                    source={{ uri: categoryImageUrl }}
+                    style={styles.categoryImage}
+                    transition={150}
+                  />
+                ) : isCrm ? (
                   <Text style={[styles.avatarText, { color: kindTone.color }]}>
                     {name.charAt(0).toUpperCase() || '?'}
                   </Text>
@@ -868,10 +881,12 @@ const createStyles = (colors: ThemeColors) =>
     avatar: {
       width: 40,
       height: 40,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 12,
     },
+    categoryImage: { width: '100%', height: '100%' },
     avatarText: { fontSize: 15, fontWeight: '900' },
     rowCopy: { flex: 1, minWidth: 0 },
     rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
