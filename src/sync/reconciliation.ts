@@ -176,6 +176,7 @@ export function mergePushAcknowledgement(
     quotations: 'official_quotation_number',
     sales: 'official_sale_number',
     stock_journal_entries: 'official_journal_number',
+    physical_stock_vouchers: 'official_voucher_number',
   };
   const officialField = officialFields[table];
   const officialNumber = officialField ? response[officialField] : undefined;
@@ -184,6 +185,7 @@ export function mergePushAcknowledgement(
     quotations: 'quotation_number',
     sales: 'sale_number',
     stock_journal_entries: 'journal_number',
+    physical_stock_vouchers: 'voucher_number',
   };
   if (typeof officialNumber === 'string' || typeof officialNumber === 'number') {
     merged[numberFields[table]] = officialNumber;

@@ -44,6 +44,28 @@ describe('sync reconciliation', () => {
     expect(merged.items).toBe(items);
   });
 
+  it('keeps physical count lines and applies the official voucher number after sync', () => {
+    const items = [{ product_sync_uuid: 'product-1', physical_quantity: 18 }];
+    const merged = mergePushAcknowledgement(
+      'physical_stock_vouchers',
+      { client_count_number: 'COUNT-LOCAL', items },
+      {
+        official_voucher_number: 'PSV/2026/08/004',
+        status: 'draft',
+        changed_since_capture_count: 1,
+      },
+    );
+
+    expect(merged).toMatchObject({
+      client_count_number: 'COUNT-LOCAL',
+      voucher_number: 'PSV/2026/08/004',
+      official_voucher_number: 'PSV/2026/08/004',
+      status: 'draft',
+      changed_since_capture_count: 1,
+    });
+    expect(merged.items).toBe(items);
+  });
+
   it('merges a sparse voucher pull over existing invoice detail', () => {
     const items = [{ product_sync_uuid: 'product-1', quantity: 1, rate: 5000 }];
     const existing = {
