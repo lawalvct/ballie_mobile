@@ -11,7 +11,7 @@ import {
   sanitizeInvoicePdfFileName,
 } from '@/features/documents/offline-invoice-pdf';
 
-type DownloadFinancialReportPdfInput = {
+type DownloadReportPdfInput = {
   tenantSlug: string;
   entry: ReportManifestEntry;
   params: ReportRequestParams;
@@ -27,8 +27,8 @@ function responseContentType(headers: Record<string, string> | undefined): strin
   return match?.[1]?.toLowerCase() ?? '';
 }
 
-export async function downloadFinancialReportPdf(
-  input: DownloadFinancialReportPdfInput,
+export async function downloadReportPdf(
+  input: DownloadReportPdfInput,
 ): Promise<{ uri: string; fileName: string }> {
   if (!FileSystem.cacheDirectory) {
     throw new Error('Document cache is unavailable on this device.');
@@ -65,3 +65,7 @@ export async function downloadFinancialReportPdf(
     throw new Error(getApiErrorMessage(error));
   }
 }
+
+// Retained for existing financial-report callers while the downloader is also
+// shared by operational reports that expose the same authenticated PDF route.
+export const downloadFinancialReportPdf = downloadReportPdf;

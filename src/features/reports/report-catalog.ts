@@ -11,6 +11,18 @@ const financialReportRank = new Map<string, number>(
   FINANCIAL_REPORT_ORDER.map((key, index) => [key, index]),
 );
 
+const INVENTORY_REPORT_ORDER = [
+  'reports.inventory.stock_summary',
+  'reports.inventory.low_stock',
+  'reports.inventory.stock_valuation',
+  'reports.inventory.stock_movement',
+  'reports.inventory.bin_card',
+] as const;
+
+const inventoryReportRank = new Map<string, number>(
+  INVENTORY_REPORT_ORDER.map((key, index) => [key, index]),
+);
+
 export function selectReportsForModule(
   reports: ReportManifestEntry[],
   module?: string,
@@ -18,6 +30,13 @@ export function selectReportsForModule(
   if (!module) return reports;
 
   const selected = reports.filter((report) => report.module === module);
+  if (module === 'inventory') {
+    return [...selected].sort(
+      (left, right) =>
+        (inventoryReportRank.get(left.key) ?? Number.MAX_SAFE_INTEGER) -
+        (inventoryReportRank.get(right.key) ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
   if (module !== 'financial') return selected;
 
   return [...selected].sort(

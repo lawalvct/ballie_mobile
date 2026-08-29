@@ -23,6 +23,11 @@ type ReportsScreenProps = {
   reportBasePath?: string;
 };
 
+function reportDetailHref(entry: ReportManifestEntry, basePath: string): Href {
+  const detailBasePath = entry.module === 'inventory' ? '/inventory/reports' : basePath;
+  return `${detailBasePath}/${encodeURIComponent(entry.key)}` as Href;
+}
+
 export function ReportsScreen({
   moduleOverride,
   reportBasePath = '/reports',
@@ -108,7 +113,7 @@ export function ReportsScreen({
       {visibleReports.map((entry) => (
         <Pressable
           key={entry.key}
-          onPress={() => router.push(`${reportBasePath}/${encodeURIComponent(entry.key)}` as Href)}
+          onPress={() => router.push(reportDetailHref(entry, reportBasePath))}
           style={styles.row}
         >
           <View style={styles.icon}>
