@@ -10,6 +10,7 @@ import { mergePulledRecord, mergePushAcknowledgement, pushError, searchTextFor }
 import { processCategoryImageOutbox } from '@/sync/category-media';
 import { processProductMediaOutbox } from '@/sync/product-media';
 import { getBootstrap, getCompanyLogoUrl, getDeviceUuid, pullTable, pushMutations, registerDevice } from '@/sync/service';
+import { createSyncCoordinator } from '@/sync/sync-coordinator';
 import type { BootstrapData, SyncMutation } from '@/sync/types';
 
 type OutboxRow = {
@@ -21,12 +22,11 @@ type OutboxRow = {
   base_server_version: number | null;
 };
 
-let activeSync: Promise<BootstrapData | null> | null = null;
-const SUPPORTED_SYNC_SCHEMA_VERSION = 7;
+const SUPPORTED_SYNC_SCHEMA_VERSION = 8;
+const coordinatedSync = createSyncCoordinator(performSync);
 
 export function runFullSync(): Promise<BootstrapData | null> {
-  activeSync ??= performSync().finally(() => { activeSync = null; });
-  return activeSync;
+  return coordinatedSync();
 }
 
 async function performSync(): Promise<BootstrapData | null> {

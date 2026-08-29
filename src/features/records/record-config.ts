@@ -72,7 +72,7 @@ export const recordConfigs: Record<RecordKind, RecordConfig> = {
     module: 'inventory',
     fields: [
       { key: 'name', label: 'Unit name', required: true },
-      { key: 'symbol', label: 'Symbol' },
+      { key: 'symbol', label: 'Symbol', required: true },
       { key: 'description', label: 'Description', multiline: true },
     ],
   },

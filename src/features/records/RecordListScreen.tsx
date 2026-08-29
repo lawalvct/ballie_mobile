@@ -15,7 +15,7 @@ import {
   Tags,
   UsersRound,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -39,6 +39,7 @@ import {
   type RecordKind,
 } from '@/features/records/record-config';
 import { canCreateMobileParty } from '@/features/documents/invoice-permissions';
+import { productStockDisplay } from '@/features/inventory/product-stock-display';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
@@ -138,15 +139,19 @@ function rowDetails(kind: RecordKind, record: LocalRecord): string {
     return identifiers.join(' · ') || String(data.description || 'No product details');
   }
   if (kind === 'units') {
-    return String(data.symbol || data.description || 'No unit details');
+    const type = data.is_base_unit === false ? 'Derived unit' : 'Base unit';
+    return [type, data.symbol ? String(data.symbol) : null, data.description ? String(data.description) : null]
+      .filter(Boolean)
+      .join(' · ');
   }
   return String(data.description || 'No category details');
 }
 
-export function RecordListScreen() {
+export function RecordListScreen({ kindOverride }: { kindOverride?: RecordKind } = {}) {
   const { colors, styles } = useThemedStyles(createStyles);
   const { kind: rawKind } = useLocalSearchParams<{ kind: string }>();
-  const kind: RecordKind = isRecordKind(rawKind ?? '') ? (rawKind as RecordKind) : 'customers';
+  const kind: RecordKind =
+    kindOverride ?? (isRecordKind(rawKind ?? '') ? (rawKind as RecordKind) : 'customers');
   const config = recordConfigs[kind];
   const editPathname = config.module === 'crm' ? '/crm/[kind]/edit' : '/inventory/[kind]/edit';
   const session = useAuthStore((state) => state.session);
@@ -202,6 +207,15 @@ export function RecordListScreen() {
     }, [load]),
   );
 
+  useEffect(() => {
+    let observedSync = useSyncStore.getState().lastSyncedAt;
+    return useSyncStore.subscribe((state) => {
+      if (!state.lastSyncedAt || state.lastSyncedAt === observedSync) return;
+      observedSync = state.lastSyncedAt;
+      void load();
+    });
+  }, [load]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -255,7 +269,7 @@ export function RecordListScreen() {
     ? `${currency}${summary.outstanding.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
     : summary.needsSync.toLocaleString();
   const primarySummaryLabel =
-    kind === 'products' ? 'All products' : `All ${config.title.toLocaleLowerCase()}`;
+    kind === 'products' ? 'Products & services' : `All ${config.title.toLocaleLowerCase()}`;
 
   const clearFilters = () => {
     setPartyTypeFilter('all');
@@ -396,7 +410,11 @@ export function RecordListScreen() {
           value={search}
           onChangeText={setSearch}
           placeholder={
-            isCrm ? 'Search name, company, phone or email' : `Search ${config.title.toLowerCase()}`
+            isCrm
+              ? 'Search name, company, phone or email'
+              : kind === 'products'
+                ? 'Search product, service, SKU or barcode'
+                : `Search ${config.title.toLowerCase()}`
           }
           placeholderTextColor={colors.inkMuted}
           returnKeyType="search"
@@ -593,6 +611,11 @@ export function RecordListScreen() {
         renderItem={({ item }) => {
           const name = recordName(kind, item.data);
           const active = recordIsActive(item);
+          const stock = kind === 'products' ? productStockDisplay(item.data) : null;
+          const productImageUrl =
+            kind === 'products' && typeof item.data.image_url === 'string'
+              ? item.data.image_url.trim()
+              : '';
           const categoryImageUrl =
             kind === 'product_categories' && typeof item.data.image_url === 'string'
               ? item.data.image_url.trim()
@@ -610,11 +633,11 @@ export function RecordListScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={[styles.avatar, { backgroundColor: kindTone.soft }]}>
-                {categoryImageUrl ? (
+                {productImageUrl || categoryImageUrl ? (
                   <Image
-                    accessibilityLabel={`${name} category image`}
+                    accessibilityLabel={`${name} image`}
                     contentFit="cover"
-                    source={{ uri: categoryImageUrl }}
+                    source={{ uri: productImageUrl || categoryImageUrl }}
                     style={styles.categoryImage}
                     transition={150}
                   />
@@ -644,6 +667,17 @@ export function RecordListScreen() {
                 <Text numberOfLines={1} style={styles.meta}>
                   {rowDetails(kind, item)}
                 </Text>
+                {stock ? (
+                  <View
+                    accessibilityLabel={`Stock status: ${stock.label}`}
+                    style={[styles.stockBadge, styles[`stockBadge_${stock.tone}`]]}
+                  >
+                    <View style={[styles.stockDot, styles[`stockDot_${stock.tone}`]]} />
+                    <Text style={[styles.stockText, styles[`stockText_${stock.tone}`]]}>
+                      {stock.label}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <ChevronRight size={18} color={colors.inkMuted} />
               <View style={styles.syncCorner}>
@@ -892,6 +926,33 @@ const createStyles = (colors: ThemeColors) =>
     rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     name: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: '900' },
     meta: { color: colors.inkMuted, fontSize: 9, marginTop: 4, marginBottom: 5 },
+    stockBadge: {
+      minHeight: 23,
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    stockBadge_positive: { backgroundColor: colors.secondarySoft },
+    stockBadge_warning: { backgroundColor: colors.warningSoft },
+    stockBadge_danger: { backgroundColor: colors.dangerSoft },
+    stockBadge_muted: { backgroundColor: colors.canvas },
+    stockBadge_service: { backgroundColor: colors.primarySoft },
+    stockDot: { width: 6, height: 6, borderRadius: 3 },
+    stockDot_positive: { backgroundColor: colors.secondary },
+    stockDot_warning: { backgroundColor: colors.warning },
+    stockDot_danger: { backgroundColor: colors.danger },
+    stockDot_muted: { backgroundColor: colors.inkMuted },
+    stockDot_service: { backgroundColor: colors.primary },
+    stockText: { fontSize: 8, fontWeight: '900' },
+    stockText_positive: { color: colors.secondary },
+    stockText_warning: { color: colors.warningInk },
+    stockText_danger: { color: colors.danger },
+    stockText_muted: { color: colors.inkMuted },
+    stockText_service: { color: colors.primary },
     inactiveBadge: {
       paddingHorizontal: 6,
       paddingVertical: 3,

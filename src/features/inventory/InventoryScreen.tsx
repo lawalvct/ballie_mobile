@@ -163,7 +163,7 @@ export function InventoryScreen({ inTab = false }: { inTab?: boolean }) {
   const productsHref = '/inventory/products' as Href;
   const metrics: InventoryMetric[] = [
     {
-      label: 'Products',
+      label: 'Products & services',
       value: formatCount(overview?.totalProducts),
       hint: 'Saved catalogue',
       icon: Package,
@@ -257,8 +257,8 @@ export function InventoryScreen({ inTab = false }: { inTab?: boolean }) {
     ...(pullable.has('products')
       ? [
           {
-            label: 'Products & stock',
-            caption: 'Catalogue, prices and saved stock position',
+            label: 'Products & services',
+            caption: 'Catalogue, prices and current item stock',
             icon: Package,
             href: productsHref,
             color: colors.orange,
