@@ -23,7 +23,6 @@ import {
 } from '@/database/repository';
 import { sessionScopeKey } from '@/database/scope';
 import { PosRegisterOpeningScreen } from '@/features/pos/PosRegisterOpeningScreen';
-import { hapticPosItemAdded, hapticPosQuantityChanged } from '@/features/pos/pos-haptics';
 import {
   PosCloseSessionModal,
   PosLockedScreen,
@@ -39,6 +38,7 @@ import {
   mergePosStockSnapshot,
   posProductPrice,
 } from '@/features/pos/pos-selling';
+import { usePosFeedback } from '@/features/pos/use-pos-feedback';
 import { recordName } from '@/features/records/record-config';
 import { authenticateApp, canUseAppLock } from '@/security/app-lock';
 import { useAuthStore } from '@/stores/auth-store';
@@ -51,6 +51,7 @@ export function PosScreen() {
   const sync = useSyncStore((state) => state.sync);
   const scopeKey = auth ? sessionScopeKey(auth) : null;
   const currency = bootstrap?.tenant.currency?.symbol ?? bootstrap?.tenant.currency?.code ?? 'NGN ';
+  const posFeedback = usePosFeedback();
 
   const [session, setSession] = useState<PosSession | null>();
   const [registers, setRegisters] = useState<CashRegister[]>([]);
@@ -187,7 +188,7 @@ export function PosScreen() {
   const total = subtotal - discountTotal + taxTotal;
 
   const changeQuantity = (syncUuid: string, delta: number) => {
-    hapticPosQuantityChanged();
+    posFeedback.quantityChanged(delta);
     setCart((current) =>
       current
         .map((item) =>
@@ -200,7 +201,7 @@ export function PosScreen() {
   };
 
   const addProduct = (product: LocalRecord) => {
-    hapticPosItemAdded();
+    posFeedback.itemAdded();
     setCart((current) =>
       current.some((line) => line.product.syncUuid === product.syncUuid)
         ? current.map((line) =>
@@ -589,6 +590,7 @@ export function PosScreen() {
         methods={methods}
         note={note}
         onAddProduct={addProduct}
+        onChargeFeedback={posFeedback.chargePressed}
         onChangeQuantity={changeQuantity}
         onCheckout={() => void checkout()}
         onClearCart={() => setCart([])}

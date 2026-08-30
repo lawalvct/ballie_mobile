@@ -47,7 +47,6 @@ import type { PosSession } from '@/api/pos';
 import { env } from '@/config/env';
 import type { LocalRecord } from '@/database/repository';
 import { PosBarcodeScannerModal } from '@/features/pos/PosBarcodeScannerModal';
-import { hapticPosChargePressed } from '@/features/pos/pos-haptics';
 import {
   filterPosProducts,
   posCartQuantity,
@@ -99,6 +98,7 @@ type Props = {
   onPaymentAmountChange: (syncUuid: string, value: string) => void;
   onNoteChange: (value: string) => void;
   onCheckout: () => void;
+  onChargeFeedback: () => void;
   onCloseSession: () => void;
   onLock: () => void;
   onShowRecentSales: () => void;
@@ -671,7 +671,7 @@ export function PosSellingWorkspace(props: Props) {
 
   const charge = () => {
     if (!props.cart.length) return;
-    hapticPosChargePressed();
+    props.onChargeFeedback();
     if (!props.selectedMethods.length) {
       setDetailsVisible(true);
       return;
