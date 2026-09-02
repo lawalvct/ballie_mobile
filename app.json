@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "ballie",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.ballietechnology.ballie",
@@ -37,10 +37,21 @@
               "path": "/download"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
-      "permissions": ["android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT"]
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#F2EDFF",
+      "barStyle": "dark-content",
+      "translucent": false
     },
     "web": {
       "output": "static",
@@ -52,15 +63,16 @@
         "expo-status-bar",
         {
           "hidden": false,
-          "style": "light"
+          "style": "dark"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#6D3BF5",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 150,
+          "resizeMode": "contain"
         }
       ],
       [
@@ -120,7 +132,8 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

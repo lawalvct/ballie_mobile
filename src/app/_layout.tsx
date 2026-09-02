@@ -25,7 +25,7 @@ import { useThemedStyles } from '@/theme/use-theme';
 import { isPosOrientationRoute, lockAppOrientation } from '@/utils/screen-orientation';
 
 function ProtectedNavigator() {
-  const { colors, styles } = useThemedStyles(createStyles);
+  const { colors, mode, styles } = useThemedStyles(createStyles);
   const status = useAuthStore((state) => state.status);
   const themeHydrated = useThemeStore((state) => state.hydrated);
   const segments = useSegments();
@@ -48,7 +48,11 @@ function ProtectedNavigator() {
   if (status === 'signed-in' && inAuth) return <Redirect href="/(tabs)" />;
   return (
     <>
-      <StatusBar animated hidden={false} style="light" />
+      <StatusBar
+        animated
+        hidden={false}
+        style={mode === 'dark' ? 'light' : 'dark'}
+      />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -106,17 +110,20 @@ export default function RootLayout() {
       </AppProviders>
       {__DEV__ ? <DevScreenInspector /> : null}
       {showExpoGoSplash ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.expoGoSplash, { opacity: splashOpacity }]}
-        >
-          <Image
-            accessibilityLabel="Ballie"
-            resizeMode="contain"
-            source={require('../../assets/images/splash-icon.png')}
-            style={styles.splashLogo}
-          />
-        </Animated.View>
+        <>
+          <StatusBar animated={false} hidden={false} style="dark" />
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.expoGoSplash, { opacity: splashOpacity }]}
+          >
+            <Image
+              accessibilityLabel="Ballie"
+              resizeMode="contain"
+              source={require('../../assets/images/splash-icon.png')}
+              style={styles.splashLogo}
+            />
+          </Animated.View>
+        </>
       ) : null}
     </View>
   );
@@ -131,7 +138,7 @@ const createStyles = (colors: ThemeColors) =>
       zIndex: 1000,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.canvas,
+      backgroundColor: '#FFFFFF',
     },
     splashLogo: { width: 230, height: 230 },
     loading: {

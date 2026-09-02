@@ -44,6 +44,7 @@ example
 
 # local EAS/build artifacts
 /builds/
+/.expo-export-brand-check/
 
 # Local copies of public Play signing certificates
 /certificates/

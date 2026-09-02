@@ -96,9 +96,9 @@ export function MoreScreen() {
   if (isModuleEnabled(enabledModules, 'payroll')) {
     moduleItems.push({
       label: 'Payroll',
-      caption: 'Attendance and employee self-service',
+      caption: 'Employees, attendance and payroll overview',
       icon: UserCheck,
-      href: '/attendance' as Href,
+      href: '/payroll' as Href,
       color: colors.secondary,
       soft: colors.secondarySoft,
     });
