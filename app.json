@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ballie",
+    "name": "Ballie Business Manager",
     "slug": "ballie",
     "version": "0.1.0",
     "orientation": "default",
@@ -8,7 +8,6 @@
     "scheme": "ballie",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.ballietechnology.ballie",
       "supportsTablet": false,
       "usesAppleSignIn": true,
