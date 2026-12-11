@@ -142,6 +142,7 @@
       "policy": "fingerprint"
     },
     "updates": {
+      "url": "https://u.expo.dev/8b76be2d-e08c-4e61-9ba6-b6f91fc57a21",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },

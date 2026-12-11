@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 
 import { installWebAlert, WebAlertHost } from '@/components/ui/WebAlertHost';
+import { AppUpdateHost } from '@/features/app-update/AppUpdateHost';
 import { DevScreenInspector } from '@/devtools/DevScreenInspector';
 import { useAndroidBackPolicy } from '@/navigation/useAndroidBackPolicy';
 import { AppProviders } from '@/providers/AppProviders';
@@ -118,6 +119,7 @@ export default function RootLayout() {
       </AppProviders>
       {__DEV__ ? <DevScreenInspector /> : null}
       <WebAlertHost />
+      <AppUpdateHost />
       {showExpoGoSplash ? (
         <>
           <StatusBar animated={false} hidden={false} style="dark" />

@@ -5,10 +5,12 @@
   },
   "build": {
     "development": {
+      "channel": "development",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
+      "channel": "preview",
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "staging",
@@ -19,6 +21,7 @@
       }
     },
     "release-apk": {
+      "channel": "production",
       "distribution": "internal",
       "autoIncrement": true,
       "env": {
@@ -30,6 +33,7 @@
       }
     },
     "production": {
+      "channel": "production",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
