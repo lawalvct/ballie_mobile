@@ -1,18 +1,26 @@
-import { router } from 'expo-router';
+import type { Href } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type ThemeColors } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { goBack } from '@/navigation/go-back';
 
-type Props = { title: string; subtitle?: string; back?: boolean; action?: React.ReactNode };
+type Props = {
+  title: string;
+  subtitle?: string;
+  back?: boolean;
+  /** Where Back goes when there is no previous screen (deep link, refresh). */
+  backHref?: Href;
+  action?: React.ReactNode;
+};
 
-export function AppHeader({ title, subtitle, back, action }: Props) {
+export function AppHeader({ title, subtitle, back, backHref, action }: Props) {
   const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.row}>
       {back ? (
-        <Pressable accessibilityLabel="Go back" hitSlop={10} onPress={() => router.back()} style={styles.back}>
+        <Pressable accessibilityLabel="Go back" hitSlop={10} onPress={() => goBack(backHref)} style={styles.back}>
           <ArrowLeft size={22} color={colors.ink} />
         </Pressable>
       ) : null}

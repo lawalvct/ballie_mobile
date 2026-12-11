@@ -16,13 +16,18 @@ import {
   View,
 } from 'react-native';
 
+import { installWebAlert, WebAlertHost } from '@/components/ui/WebAlertHost';
 import { DevScreenInspector } from '@/devtools/DevScreenInspector';
+import { useAndroidBackPolicy } from '@/navigation/useAndroidBackPolicy';
 import { AppProviders } from '@/providers/AppProviders';
 import { useAuthStore } from '@/stores/auth-store';
 import { type ThemeColors, radius } from '@/theme/tokens';
 import { useThemeStore } from '@/theme/theme-store';
 import { useThemedStyles } from '@/theme/use-theme';
 import { isPosOrientationRoute, lockAppOrientation } from '@/utils/screen-orientation';
+
+// Browser preview: show Alert.alert messages as in-app dialogs (no-op on Android/iOS).
+installWebAlert();
 
 function ProtectedNavigator() {
   const { colors, mode, styles } = useThemedStyles(createStyles);
@@ -31,6 +36,8 @@ function ProtectedNavigator() {
   const segments = useSegments();
   const rootSegment = segments[0];
   const inAuth = rootSegment === '(auth)';
+
+  useAndroidBackPolicy(status === 'signed-in');
 
   useEffect(() => {
     if (!isPosOrientationRoute(rootSegment)) {
@@ -99,7 +106,8 @@ export default function RootLayout() {
   }, [isExpoGo, splashOpacity]);
 
   useEffect(() => {
-    Appearance.setColorScheme(mode);
+    // react-native-web has no setColorScheme; native behaviour is unchanged.
+    Appearance.setColorScheme?.(mode);
     void SystemUI.setBackgroundColorAsync(colors.canvas);
   }, [colors.canvas, mode]);
 
@@ -109,6 +117,7 @@ export default function RootLayout() {
         <ProtectedNavigator />
       </AppProviders>
       {__DEV__ ? <DevScreenInspector /> : null}
+      <WebAlertHost />
       {showExpoGoSplash ? (
         <>
           <StatusBar animated={false} hidden={false} style="dark" />

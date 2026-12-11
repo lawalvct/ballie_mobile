@@ -1,6 +1,6 @@
-export const TAB_BAR_DOCK_HEIGHT = 68;
-export const TAB_BAR_TOP_GUTTER = 12;
-export const TAB_BAR_MIN_BOTTOM_PADDING = 15;
+export const TAB_BAR_DOCK_HEIGHT = 58;
+export const TAB_BAR_TOP_GUTTER = 8;
+export const TAB_BAR_MIN_BOTTOM_PADDING = 12;
 
 export type TabBarMetrics = {
   height: number;
