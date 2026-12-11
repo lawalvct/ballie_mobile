@@ -30,6 +30,7 @@ import {
   View,
 } from 'react-native';
 
+import { currencyPrecision, savedDocumentCurrency } from '@/features/documents/document-currency';
 import { SyncStatusBadge } from '@/components/sync/SyncStatusBadge';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Screen } from '@/components/ui/Screen';
@@ -55,6 +56,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type FamilyFilter = 'all' | 'sales' | 'purchase' | 'returns';
 type StatusFilter = 'all' | 'draft' | 'posted' | 'overdue' | 'attention';
@@ -90,7 +93,13 @@ function draftTotal(draft: InvoiceDraft): number {
   const adjustments = Array.isArray(draft.payload.adjustments)
     ? (draft.payload.adjustments as never[])
     : [];
-  return calculateInvoiceTotals(lines, adjustments).grandTotal ?? 0;
+  return (
+    calculateInvoiceTotals(lines, adjustments, {
+      enabled: false,
+      appliesTo: 'items_only',
+      currencyCode: String(draft.payload.transaction_currency_code ?? 'NGN'),
+    }).grandTotal ?? 0
+  );
 }
 
 function familyFilterFor(family: InvoiceFamily | null): Exclude<FamilyFilter, 'all'> | null {
@@ -212,10 +221,17 @@ export function InvoiceListScreen() {
   );
 
   const isOverdue = useCallback((record: LocalRecord): boolean => {
-    const due = String(record.data.due_date ?? '').slice(0, 10);
+    const due = toCalendarDate(record.data.due_date);
     if (!isCalendarDate(due) || due >= localCalendarDate()) return false;
     if (record.data.status !== 'posted' || record.data.payment_status === 'paid') return false;
-    return Number(record.data.balance_due ?? record.data.total_amount ?? 0) > 0;
+    return (
+      Number(record.data.balance_due ??
+          (record.data.currency_payment_summary as { balance_due?: string } | undefined)
+            ?.balance_due ??
+          record.data.total_amount ??
+          0,
+      ) > 0
+    );
   }, []);
 
   const errorByUuid = useMemo(
@@ -237,7 +253,7 @@ export function InvoiceListScreen() {
         record.syncStatus !== 'conflict'
       )
         return false;
-      const date = String(record.data.voucher_date ?? '').slice(0, 10);
+      const date = toCalendarDate(record.data.voucher_date);
       if (isCalendarDate(dateFrom) && date < dateFrom) return false;
       if (isCalendarDate(dateTo) && date > dateTo) return false;
       if (!needle) return true;
@@ -328,6 +344,12 @@ export function InvoiceListScreen() {
 
   const money = (value: number) =>
     `${currency}${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const sourceMoney = (amount: number, code: string) =>
+    `${code} ${Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: currencyPrecision(code), maximumFractionDigits: currencyPrecision(code) })}`;
+  const invoiceSourceLabel = (invoice: LocalRecord) =>
+    invoice.data.transaction_currency_code
+      ? ` · ${sourceMoney(Number(invoice.data.transaction_total_amount), savedDocumentCurrency(invoice.data, bootstrap?.tenant.currency?.code ?? 'NGN'))} original`
+      : '';
   const activeFilterCount = [
     familyFilter !== 'all',
     statusFilter !== 'all',
@@ -443,7 +465,7 @@ export function InvoiceListScreen() {
           <View style={styles.postedStatIcon}>
             <FileText size={19} color={colors.secondary} />
           </View>
-          <Text style={styles.statLabel}>Posted total</Text>
+          <Text style={styles.statLabel}>Posted total in base currency</Text>
           <Text
             adjustsFontSizeToFit
             minimumFontScale={0.72}
@@ -592,28 +614,22 @@ export function InvoiceListScreen() {
             ) : null}
           </View>
           <View style={styles.dateFilters}>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>From</Text>
-              <TextInput
-                accessibilityLabel="Voucher date from"
-                value={dateFrom}
-                onChangeText={setDateFrom}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-              />
-            </View>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>To</Text>
-              <TextInput
-                accessibilityLabel="Voucher date to"
-                value={dateTo}
-                onChangeText={setDateTo}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-              />
-            </View>
+            <DateField
+              label="From"
+              title="Choose start date"
+              accessibilityLabel="Invoice date from"
+              value={dateFrom}
+              onChange={setDateFrom}
+              maximumDate={dateTo || undefined}
+            />
+            <DateField
+              label="To"
+              title="Choose end date"
+              accessibilityLabel="Invoice date to"
+              value={dateTo}
+              onChange={setDateTo}
+              minimumDate={dateFrom || undefined}
+            />
           </View>
         </View>
       ) : null}
@@ -691,7 +707,15 @@ export function InvoiceListScreen() {
                     {party}
                   </Text>
                   <Text style={styles.meta}>
-                    {date} · {money(draftTotal(draft))}
+                    {date} ·{' '}
+                    {sourceMoney(
+                      draftTotal(draft),
+                      String(
+                        draft.payload.transaction_currency_code ??
+                          bootstrap?.tenant.currency?.code ??
+                          'NGN',
+                      ),
+                    )}
                   </Text>
                 </View>
                 <View style={styles.rowActions}>
@@ -739,7 +763,7 @@ export function InvoiceListScreen() {
             invoice.data.official_voucher_number ??
             invoice.data.client_voucher_number ??
             `MOBILE-${invoice.syncUuid.slice(0, 8).toUpperCase()}`;
-          const date = String(invoice.data.voucher_date ?? invoice.updatedAt ?? '').slice(0, 10);
+          const date = toCalendarDate(invoice.data.voucher_date ?? invoice.updatedAt);
           const overdue = isOverdue(invoice);
           const error = errorByUuid.get(invoice.syncUuid);
           const businessStatus =
@@ -786,7 +810,8 @@ export function InvoiceListScreen() {
                   {partyName(invoice)}
                 </Text>
                 <Text style={styles.meta}>
-                  {typeName} · {date || 'No date'} · {money(invoiceTotal(invoice))}
+                  {typeName} · {date || 'No date'} · {money(invoiceTotal(invoice))} base
+                  {invoiceSourceLabel(invoice)}
                 </Text>
                 {error ? (
                   <Text numberOfLines={2} style={styles.rowError}>

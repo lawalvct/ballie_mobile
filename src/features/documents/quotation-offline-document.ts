@@ -1,7 +1,9 @@
+import { roundCurrency } from './document-currency';
 import type { LocalRecord } from '@/database/repository';
 import { parseFiniteDecimal, roundToTwoDecimals } from '@/features/documents/invoice-draft';
 import { sanitizeInvoicePdfFileName } from '@/features/documents/offline-invoice-pdf';
 import { recordName } from '@/features/records/record-config';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 const VAT_RATE = 7.5;
 
@@ -128,7 +130,12 @@ function safeLogoDataUri(value: string | null | undefined): string | null {
 export function buildOfflineQuotationDocument(
   input: BuildOfflineQuotationDocumentInput,
 ): QuotationOfflineDocument {
-  const { record } = input;
+  const original = input.record;
+  const snapshot = asObject(original.data.currency_snapshot);
+  const savedCode = String(
+    original.data.transaction_currency_code ?? snapshot?.transaction_currency_code ?? '',
+  );
+  const record = snapshot ? { ...original, data: { ...original.data, ...snapshot } } : original;
   const customers = input.customers ?? [];
   const vendors = input.vendors ?? [];
   const products = input.products ?? [];
@@ -152,10 +159,10 @@ export function buildOfflineQuotationDocument(
           : (item.description ?? 'Product or service')),
     ).trim();
     const quantity = finite(item.quantity);
-    const rate = finite(item.rate);
+    const rate = savedCode ? parseFiniteDecimal(String(item.rate ?? '')) : finite(item.rate);
     const total =
       quantity !== null && quantity > 0 && rate !== null && rate >= 0
-        ? roundToTwoDecimals(quantity * rate)
+        ? roundCurrency(quantity * rate, savedCode)
         : null;
     return {
       name: name || 'Product or service',
@@ -208,12 +215,12 @@ export function buildOfflineQuotationDocument(
   return {
     companyName: input.companyName.trim() || 'Your business',
     companyLogoDataUri: safeLogoDataUri(input.companyLogoDataUri),
-    currencySymbol: input.currencySymbol.trim() || '\u20A6',
+    currencySymbol: (savedCode ? savedCode + ' ' : input.currencySymbol.trim()) || '\u20A6',
     documentTitle: String(record.data.document_title ?? 'Quotation').trim() || 'Quotation',
     number: number || `MOBILE-${record.syncUuid.slice(0, 8).toUpperCase()}`,
     syncStatus: record.syncStatus,
-    quotationDate: String(record.data.quotation_date ?? '').slice(0, 10),
-    expiryDate: String(record.data.expiry_date ?? '').slice(0, 10),
+    quotationDate: toCalendarDate(record.data.quotation_date),
+    expiryDate: toCalendarDate(record.data.expiry_date),
     referenceNumber: String(record.data.reference_number ?? '').trim(),
     subject: String(record.data.subject ?? '').trim(),
     partyLabel: vendor && party === vendor ? 'Prepared for vendor' : 'Prepared for customer',
@@ -253,8 +260,8 @@ function escapeHtml(value: unknown): string {
 function money(document: QuotationOfflineDocument, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '-';
   return `${escapeHtml(document.currencySymbol)}${value.toLocaleString('en-NG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: document.currencySymbol.startsWith('JPY') ? 0 : 2,
+    maximumFractionDigits: document.currencySymbol.startsWith('JPY') ? 0 : 2,
   })}`;
 }
 

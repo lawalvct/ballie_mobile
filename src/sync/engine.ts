@@ -22,7 +22,9 @@ type OutboxRow = {
   base_server_version: number | null;
 };
 
-const SUPPORTED_SYNC_SCHEMA_VERSION = 8;
+// Schema 9 adds document currency snapshots and money-account currency metadata.
+// The cursor reset below refreshes existing records without removing offline work.
+const SUPPORTED_SYNC_SCHEMA_VERSION = 9;
 const coordinatedSync = createSyncCoordinator(performSync);
 
 export function runFullSync(): Promise<BootstrapData | null> {

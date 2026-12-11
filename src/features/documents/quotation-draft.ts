@@ -23,6 +23,8 @@ export type QuotationDraftLine = {
  * input to this model.
  */
 export type QuotationDraftInput = {
+  transactionCurrencyCode?: string;
+  reviewedCurrencyRateId?: number | null;
   quotationDate: string;
   expiryDate?: string | null;
   customerSyncUuid?: string | null;
@@ -60,6 +62,8 @@ export type QuotationSyncLinePayload = {
 };
 
 type QuotationSyncPayloadBase = {
+  transaction_currency_code?: string;
+  reviewed_currency_rate_id?: number | null;
   quotation_date: string;
   expiry_date: string | null;
   reference_number: string | null;
@@ -282,8 +286,12 @@ export function buildQuotationSyncPayload(input: QuotationDraftInput): Quotation
     items: input.lines.map((line) => ({
       product_sync_uuid: line.productSyncUuid.trim(),
       description: optionalText(line.description),
-      quantity: parseFiniteDecimal(line.quantity)!,
-      rate: normalizedMoney(line.rate)!,
+      quantity: input.transactionCurrencyCode
+        ? Math.round(parseFiniteDecimal(line.quantity)! * 1e4) / 1e4
+        : parseFiniteDecimal(line.quantity)!,
+      rate: input.transactionCurrencyCode
+        ? Math.round(parseFiniteDecimal(line.rate)! * 1e6) / 1e6
+        : normalizedMoney(line.rate)!,
       discount: normalizedMoney(line.discount)!,
       tax: normalizedMoney(line.tax)!,
       is_tax_inclusive: line.isTaxInclusive === true,

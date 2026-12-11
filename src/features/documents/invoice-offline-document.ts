@@ -8,6 +8,7 @@ import {
   type InvoiceTotalsCalculation,
   type InvoiceVatAppliesTo,
 } from '@/features/documents/invoice-draft';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -418,7 +419,10 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
   const custom = customFields(metadata);
   const legacyParty = mobileParty(metadata);
   const taxSnapshot = asObject(metadata.tax);
-  const snapshot = invoiceSnapshot(data);
+  const snapshot = invoiceSnapshot({
+    ...data,
+    invoice_snapshot: data.source_invoice_snapshot ?? data.invoice_snapshot,
+  });
   const snapshotParty = asObject(snapshot?.party);
   const snapshotVoucherType = asObject(snapshot?.voucher_type);
   const snapshotHasItems = Boolean(snapshot && Array.isArray(snapshot.items));
@@ -453,18 +457,20 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
   const snapshotTotals = snapshot ? completeSnapshotTotals(snapshot, rawLines) : null;
   const authoritativeTotal = firstDecimal(
     asObject(snapshot?.totals)?.grand_total,
+    data.transaction_total_amount,
     data.total_amount,
   );
   const authoritativeParty = snapshot !== null;
-  const taxRate = taxSnapshot || data.tax_rate_id != null
-    ? {
-        id: (taxSnapshot?.tax_rate_id ?? data.tax_rate_id ?? 0) as string | number,
-        code: firstText(taxSnapshot?.code),
-        name: firstText(taxSnapshot?.name, data.tax_rate_name),
-        rate: (taxSnapshot?.rate ?? data.tax_rate ?? 0) as string | number,
-        treatment: firstText(taxSnapshot?.treatment, data.tax_treatment, 'standard'),
-      } satisfies InvoiceTaxRate
-    : null;
+  const taxRate =
+    taxSnapshot || data.tax_rate_id != null
+      ? ({
+          id: (taxSnapshot?.tax_rate_id ?? data.tax_rate_id ?? 0) as string | number,
+          code: firstText(taxSnapshot?.code),
+          name: firstText(taxSnapshot?.name, data.tax_rate_name),
+          rate: (taxSnapshot?.rate ?? data.tax_rate ?? 0) as string | number,
+          treatment: firstText(taxSnapshot?.treatment, data.tax_treatment, 'standard'),
+        } satisfies InvoiceTaxRate)
+      : null;
 
   return {
     syncStatus: record.syncStatus,
@@ -506,8 +512,8 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
       mobileParty: authoritativeParty ? null : legacyParty,
       data: authoritativeParty ? undefined : data,
     }),
-    invoiceDate: firstText(data.voucher_date).slice(0, 10),
-    dueDate: firstText(data.due_date).slice(0, 10),
+    invoiceDate: toCalendarDate(firstText(data.voucher_date)),
+    dueDate: toCalendarDate(firstText(data.due_date)),
     referenceNumber: firstText(data.reference_number),
     narration: firstText(data.narration),
     termsLabel: authoritativeParty
@@ -523,9 +529,10 @@ function normalizedRecordSource(record: InvoiceOfflineRecord) {
     lines: rawLines.map(normalizeLine),
     adjustments,
     vatEnabled: Boolean(data.vat_enabled ?? taxSnapshot),
-    vatAppliesTo: (data.vat_applies_to ?? taxSnapshot?.vat_applies_to) === 'items_and_charges'
-      ? 'items_and_charges' as const
-      : 'items_only' as const,
+    vatAppliesTo:
+      (data.vat_applies_to ?? taxSnapshot?.vat_applies_to) === 'items_and_charges'
+        ? ('items_and_charges' as const)
+        : ('items_only' as const),
     taxRate,
     snapshotTotals,
     authoritativeTotal,
@@ -563,9 +570,10 @@ function normalizedDraftSource(draft: InvoiceOfflineDraftPayload, updatedAt?: st
     lines,
     adjustments,
     vatEnabled: draft.vatEnabled === true,
-    vatAppliesTo: draft.vatAppliesTo === 'items_and_charges'
-      ? 'items_and_charges' as const
-      : 'items_only' as const,
+    vatAppliesTo:
+      draft.vatAppliesTo === 'items_and_charges'
+        ? ('items_and_charges' as const)
+        : ('items_only' as const),
     taxRate: draft.taxRate ?? null,
     snapshotTotals: null,
     authoritativeTotal: null,
@@ -586,7 +594,16 @@ export function buildOfflineInvoiceDocument(
     source.kind === 'record'
       ? normalizedRecordSource(source.record)
       : normalizedDraftSource(source.draft, source.updatedAt);
+  const sourceData =
+    source.kind === 'record' ? source.record.data : (source.draft as Record<string, unknown>);
+  const currencySnapshot = asObject(sourceData.currency_snapshot);
+  const savedCode = firstText(
+    sourceData.transaction_currency_code,
+    sourceData.transactionCurrencyCode,
+    currencySnapshot?.transaction_currency_code,
+  );
   const recomputedTotals = calculateInvoiceTotals(normalized.lines, normalized.adjustments, {
+    currencyCode: savedCode || undefined,
     enabled: normalized.vatEnabled,
     appliesTo: normalized.vatAppliesTo,
     taxRate: normalized.taxRate,
@@ -616,7 +633,7 @@ export function buildOfflineInvoiceDocument(
     companyLogoDataUri: isSafeInvoiceLogoDataUri(options.companyLogoDataUri)
       ? options.companyLogoDataUri
       : null,
-    currencySymbol: options.currencySymbol?.trim() || '₦',
+    currencySymbol: savedCode ? savedCode + ' ' : options.currencySymbol?.trim() || '₦',
     partyName: normalized.partyName,
     partyEmail: normalized.partyEmail,
     partyPhone: normalized.partyPhone,
@@ -663,7 +680,7 @@ function formatDecimal(value: number | null, maximumFractionDigits = 2): string 
 
 function money(document: InvoiceOfflineDocument, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '-';
-  return `${escapeInvoiceHtml(document.currencySymbol)}${formatDecimal(value)}`;
+  return `${escapeInvoiceHtml(document.currencySymbol)}${Number(value ?? 0).toLocaleString('en', { minimumFractionDigits: document.currencySymbol.trim() === 'JPY' ? 0 : 2, maximumFractionDigits: document.currencySymbol.trim() === 'JPY' ? 0 : 2 })}`;
 }
 
 function metaItem(label: string, value: string): string {

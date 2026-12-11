@@ -1,3 +1,9 @@
+import { apiClient, getApiErrorMessage, tenantApiPath } from '@/api/client';
+import {
+  roundCurrency,
+  savedDocumentCurrency,
+  type DocumentCurrencySnapshot,
+} from './document-currency';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -37,7 +43,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getApiErrorMessage } from '@/api/client';
 import { SyncStatusBadge } from '@/components/sync/SyncStatusBadge';
 import { AmountField } from '@/components/ui/AmountField';
 import { AppHeader } from '@/components/ui/AppHeader';
@@ -90,6 +95,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type SelectorKind = 'party' | 'product' | null;
 type PartyKind = 'customer' | 'vendor';
@@ -174,8 +181,15 @@ export function DocumentComposerScreen() {
     pushableTables: bootstrap?.sync.pushable_tables,
   };
   const canPushQuotation = canCreateMobileQuotation(quotationAccess);
-  const currency =
-    bootstrap?.tenant.currency?.symbol ?? bootstrap?.tenant.currency?.code ?? '\u20A6';
+  const baseCurrency =
+    bootstrap?.tenant.multi_currency?.base_currency_code ??
+    bootstrap?.tenant.currency_code ??
+    bootstrap?.tenant.currency?.code ??
+    'NGN';
+  const [currencyCode, setCurrencyCode] = useState(baseCurrency);
+  const [currencyRate, setCurrencyRate] = useState<DocumentCurrencySnapshot | null>(null);
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
+  const currency = currencyCode + ' ';
 
   const [loading, setLoading] = useState(true);
   const [recordMissing, setRecordMissing] = useState(false);
@@ -258,8 +272,10 @@ export function DocumentComposerScreen() {
             customer?.syncUuid ??
             String(found.data.vendor_sync_uuid ?? found.data.customer_sync_uuid ?? ''),
         );
-        setQuotationDate(String(found.data.quotation_date ?? localCalendarDate()).slice(0, 10));
-        setExpiryDate(String(found.data.expiry_date ?? '').slice(0, 10));
+        setCurrencyCode(savedDocumentCurrency(found.data, baseCurrency));
+        setCurrencyRate((found.data.currency_snapshot as DocumentCurrencySnapshot) ?? null);
+        setQuotationDate(toCalendarDate(found.data.quotation_date ?? localCalendarDate()));
+        setExpiryDate(toCalendarDate(found.data.expiry_date));
         setReferenceNumber(String(found.data.reference_number ?? ''));
         setSubject(String(found.data.subject ?? ''));
         setDocumentTitle(String(found.data.document_title ?? 'Quotation'));
@@ -319,7 +335,12 @@ export function DocumentComposerScreen() {
                   (product ? (product.data.description ?? product.data.name ?? '') : ''),
               ),
               quantity: String(data.quantity ?? 1),
-              rate: String(data.rate ?? 0),
+              rate: String(
+                (found.data.currency_snapshot as { items?: Record<string, unknown>[] } | undefined)
+                  ?.items?.[rawItems.indexOf(item)]?.rate ??
+                  data.rate ??
+                  0,
+              ),
               discount: String(data.discount ?? 0),
               tax: String(data.tax ?? 0),
               isTaxInclusive: data.is_tax_inclusive === true,
@@ -340,7 +361,7 @@ export function DocumentComposerScreen() {
     return () => {
       active = false;
     };
-  }, [params.syncUuid, scopeKey]);
+  }, [baseCurrency, params.syncUuid, scopeKey]);
 
   useEffect(() => {
     if (loading || !scopeKey || !lastSyncedAt) return;
@@ -399,8 +420,56 @@ export function DocumentComposerScreen() {
     );
   }, [availableProducts, partyRows, selector, selectorSearch]);
 
+  useEffect(() => {
+    if (
+      !session ||
+      loading ||
+      record?.syncStatus === 'synced' ||
+      currencyCode === baseCurrency
+    )
+      return;
+    let active = true;
+    void apiClient
+      .get<DocumentCurrencySnapshot>(
+        tenantApiPath(session.tenant.slug, 'accounting/currency/rate'),
+        { params: { currency: currencyCode, date: quotationDate } },
+      )
+      .then((response) => {
+        if (active) {
+          setCurrencyRate(response.data);
+          setCurrencyError(null);
+        }
+      })
+      .catch(() => {
+        if (active)
+          setCurrencyError(
+            'Reconnect to verify the dated exchange rate before queuing this quotation.',
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    session,
+    loading,
+    record?.syncStatus,
+    currencyCode,
+    baseCurrency,
+    quotationDate,
+    lastSyncedAt,
+  ]);
+
   const totals = useMemo(() => {
-    const calculated = lines.map(lineAmount);
+    const calculated = lines.map((line) => {
+      const amount = lineAmount(line);
+      return amount === null
+        ? null
+        : roundCurrency(
+            (Math.round(Number(line.quantity) * 1e4) / 1e4) *
+              (Math.round(Number(line.rate) * 1e6) / 1e6),
+            currencyCode,
+          );
+    });
     const valid = calculated.every((amount): amount is number => amount !== null);
     const localSubtotal = valid
       ? roundToTwoDecimals(calculated.reduce((sum, amount) => sum + amount, 0))
@@ -409,7 +478,7 @@ export function DocumentComposerScreen() {
       localSubtotal === null
         ? null
         : vatEnabled
-          ? roundToTwoDecimals((localSubtotal * VAT_RATE) / 100)
+          ? roundCurrency((localSubtotal * VAT_RATE) / 100, currencyCode)
           : 0;
     const localTotal =
       localSubtotal === null || localVat === null
@@ -418,13 +487,26 @@ export function DocumentComposerScreen() {
 
     if (record?.syncStatus === 'synced') {
       return {
-        subtotal: finiteMoney(record.data.subtotal) ?? localSubtotal,
-        vat: finiteMoney(record.data.tax_amount ?? record.data.vat_amount) ?? localVat,
-        total: finiteMoney(record.data.total_amount) ?? localTotal,
+        subtotal:
+          finiteMoney(
+            (record.data.currency_snapshot as Record<string, unknown> | undefined)?.subtotal ??
+              record.data.subtotal,
+          ) ?? localSubtotal,
+        vat:
+          finiteMoney(
+            (record.data.currency_snapshot as Record<string, unknown> | undefined)?.tax_amount ??
+              record.data.tax_amount ??
+              record.data.vat_amount,
+          ) ?? localVat,
+        total:
+          finiteMoney(
+            (record.data.currency_snapshot as Record<string, unknown> | undefined)?.total_amount ??
+              record.data.total_amount,
+          ) ?? localTotal,
       };
     }
     return { subtotal: localSubtotal, vat: localVat, total: localTotal };
-  }, [lines, record, vatEnabled]);
+  }, [currencyCode, lines, record, vatEnabled]);
 
   const money = (value: number | null | undefined) =>
     `${currency}${Number(value ?? 0).toLocaleString(undefined, {
@@ -462,7 +544,8 @@ export function DocumentComposerScreen() {
           description: String(product.data.description ?? product.data.name ?? ''),
           quantity: '1',
           rate: String(
-            product.data.sales_rate ?? product.data.selling_price ?? product.data.mrp ?? 0,
+            Number(product.data.sales_rate ?? product.data.selling_price ?? product.data.mrp ?? 0) /
+              Number(currencyRate?.exchange_rate ?? 1),
           ),
           discount: '0',
           tax: '0',
@@ -555,7 +638,13 @@ export function DocumentComposerScreen() {
 
   const submit = async (createAnother = false) => {
     if (!scopeKey || !canEdit) return;
+    if (currencyCode !== baseCurrency && (!currencyRate || currencyError)) {
+      Alert.alert('Review exchange rate', currencyError ?? 'Reconnect to review a dated rate.');
+      return;
+    }
     const built = buildQuotationSyncPayload({
+      transactionCurrencyCode: currencyCode,
+      reviewedCurrencyRateId: currencyRate?.currency_rate_id,
       quotationDate,
       expiryDate,
       ...(partyKind === 'vendor'
@@ -841,6 +930,36 @@ export function DocumentComposerScreen() {
           action={record ? <SyncStatusBadge status={record.syncStatus} /> : undefined}
         />
 
+        <ScrollView horizontal>
+          {(bootstrap?.tenant.multi_currency?.enabled
+            ? bootstrap.tenant.multi_currency.enabled_currencies
+            : [baseCurrency]
+          ).map((code) => (
+            <Pressable
+              key={code}
+              disabled={!canEdit}
+              onPress={() => {
+                setCurrencyCode(code);
+                setCurrencyRate(null);
+                setCurrencyError(null);
+              }}
+              style={styles.modeChip}
+            >
+              <Text style={styles.modeText}>
+                {currencyCode === code ? '✓ ' : ''}
+                {code}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Text style={styles.modeText}>
+          {currencyCode === baseCurrency
+            ? `Accounting currency: ${baseCurrency}`
+            : (currencyError ??
+              (currencyRate
+                ? `1 ${currencyCode} = ${currencyRate.exchange_rate} ${baseCurrency} · ${currencyRate.exchange_rate_date}`
+                : 'Reviewing dated rate…'))}
+        </Text>
         <View style={styles.modeRow}>
           <View style={styles.modeChip}>
             <FilePenLine size={14} color={colors.primary} />
@@ -974,27 +1093,32 @@ export function DocumentComposerScreen() {
         <View style={styles.card}>
           <View style={styles.twoColumns}>
             <View style={styles.column}>
-              <FormField
+              <DateField
+                variant="form"
                 label="Quotation date"
+                title="Choose quotation date"
                 value={quotationDate}
-                onChangeText={(value) => {
+                onChange={(value) => {
                   setQuotationDate(value);
                   setIssues([]);
                 }}
-                placeholder="YYYY-MM-DD"
-                editable={canEdit}
+                clearable={false}
+                disabled={!canEdit}
               />
             </View>
             <View style={styles.column}>
-              <FormField
+              <DateField
+                variant="form"
                 label="Expiry date"
+                title="Choose expiry date"
                 value={expiryDate}
-                onChangeText={(value) => {
+                onChange={(value) => {
                   setExpiryDate(value);
                   setIssues([]);
                 }}
                 placeholder="Optional"
-                editable={canEdit}
+                minimumDate={quotationDate || undefined}
+                disabled={!canEdit}
               />
             </View>
           </View>

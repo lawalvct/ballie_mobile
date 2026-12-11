@@ -23,6 +23,13 @@ export type BootstrapData = {
       can_access: boolean;
     };
     currency?: { code?: string; symbol?: string };
+    currency_code?: string;
+    multi_currency?: {
+      enabled: boolean;
+      base_currency_code: string;
+      enabled_currencies: string[];
+      currencies: Record<string, { name: string; symbol: string; decimal_places: number }>;
+    };
   };
   user: { id: number; name: string; email: string; role?: string };
   permissions: string[];
@@ -31,12 +38,15 @@ export type BootstrapData = {
     server_time: string;
     pullable_tables: string[];
     pushable_tables: string[];
-    tables?: Record<string, {
-      pullable: boolean;
-      pushable: boolean;
-      allowed_actions: string[];
-      dependencies: string[];
-    }>;
+    tables?: Record<
+      string,
+      {
+        pullable: boolean;
+        pushable: boolean;
+        allowed_actions: string[];
+        dependencies: string[];
+      }
+    >;
   };
 };
 
@@ -83,7 +93,8 @@ export type PushData = {
  */
 export function toStringList(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
-  if (value && typeof value === 'object') return Object.values(value).filter((item): item is string => typeof item === 'string');
+  if (value && typeof value === 'object')
+    return Object.values(value).filter((item): item is string => typeof item === 'string');
   return [];
 }
 
@@ -91,7 +102,10 @@ export function normalizeBootstrap<T extends BootstrapData | null | undefined>(b
   if (!bootstrap) return bootstrap;
   return {
     ...bootstrap,
-    tenant: { ...bootstrap.tenant, enabled_modules: toStringList(bootstrap.tenant?.enabled_modules) },
+    tenant: {
+      ...bootstrap.tenant,
+      enabled_modules: toStringList(bootstrap.tenant?.enabled_modules),
+    },
     permissions: toStringList(bootstrap.permissions),
     sync: {
       ...bootstrap.sync,
