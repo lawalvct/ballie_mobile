@@ -41,6 +41,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type StatusFilter =
   'all' | 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired' | 'converted' | 'attention';
@@ -91,9 +93,9 @@ function localCalendarDate(): string {
 }
 
 function recordDate(record: LocalRecord): string {
-  return String(
-    record.data.quotation_date ?? record.data.voucher_date ?? record.updatedAt ?? '',
-  ).slice(0, 10);
+  return toCalendarDate(
+    record.data.quotation_date ?? record.data.voucher_date ?? record.updatedAt,
+  );
 }
 
 function formatDate(value: string): string {
@@ -107,7 +109,7 @@ function formatDate(value: string): string {
 
 function businessStatus(record: LocalRecord): string {
   const status = String(record.data.status ?? 'draft').toLocaleLowerCase();
-  const expiryDate = String(record.data.expiry_date ?? '').slice(0, 10);
+  const expiryDate = toCalendarDate(record.data.expiry_date);
   const explicitlyExpired =
     record.data.is_expired === true ||
     record.data.is_expired === 1 ||
@@ -530,32 +532,22 @@ export function DocumentListScreen() {
             ) : null}
           </View>
           <View style={styles.dateFilters}>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>From</Text>
-              <TextInput
-                accessibilityLabel="Quotation date from"
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                value={dateFrom}
-                onChangeText={setDateFrom}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={[styles.dateInput, dateError && styles.dateInputError]}
-              />
-            </View>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>To</Text>
-              <TextInput
-                accessibilityLabel="Quotation date to"
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                value={dateTo}
-                onChangeText={setDateTo}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={[styles.dateInput, dateError && styles.dateInputError]}
-              />
-            </View>
+            <DateField
+              label="From"
+              title="Choose start date"
+              accessibilityLabel="Quotation date from"
+              value={dateFrom}
+              onChange={setDateFrom}
+              maximumDate={dateTo || undefined}
+            />
+            <DateField
+              label="To"
+              title="Choose end date"
+              accessibilityLabel="Quotation date to"
+              value={dateTo}
+              onChange={setDateTo}
+              minimumDate={dateFrom || undefined}
+            />
           </View>
           {dateError ? <Text style={styles.dateError}>{dateError}</Text> : null}
         </View>

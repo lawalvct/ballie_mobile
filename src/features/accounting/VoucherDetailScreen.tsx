@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 function routeValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? '' : value ?? '';
@@ -56,7 +57,7 @@ export function VoucherDetailScreen() {
       <AppHeader
         back
         title={voucher?.voucher_number || 'Voucher details'}
-        subtitle={voucher ? `${voucher.voucher_type_name || voucher.voucher_type_code || 'Accounting voucher'} · ${String(voucher.voucher_date ?? '').slice(0, 10)}` : 'Accounting voucher'}
+        subtitle={voucher ? `${voucher.voucher_type_name || voucher.voucher_type_code || 'Accounting voucher'} · ${toCalendarDate(voucher.voucher_date)}` : 'Accounting voucher'}
       />
 
       {!validVoucherId ? (
@@ -83,7 +84,7 @@ export function VoucherDetailScreen() {
 
           <Text style={styles.sectionTitle}>Voucher information</Text>
           <View style={styles.informationCard}>
-            <View style={styles.informationRow}><Text style={styles.informationLabel}>Voucher date</Text><Text style={styles.informationValue}>{String(voucher.voucher_date ?? '').slice(0, 10) || '—'}</Text></View>
+            <View style={styles.informationRow}><Text style={styles.informationLabel}>Voucher date</Text><Text style={styles.informationValue}>{toCalendarDate(voucher.voucher_date) || '—'}</Text></View>
             <View style={styles.divider} />
             <View style={styles.informationRow}><Text style={styles.informationLabel}>Reference</Text><Text numberOfLines={2} style={styles.informationValue}>{voucher.reference_number || '—'}</Text></View>
             <View style={styles.divider} />

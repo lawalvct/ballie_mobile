@@ -53,6 +53,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { localDateOf, toCalendarDate } from '@/utils/calendar-date';
 
 type LocationOption = { id: string; label: string; detail: string };
 
@@ -215,7 +216,7 @@ export function PhysicalStockComposerScreen() {
   const bootstrap = useSyncStore((state) => state.bootstrap);
   const sync = useSyncStore((state) => state.sync);
   const scopeKey = session ? sessionScopeKey(session) : null;
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => localDateOf(), []);
   const [record, setRecord] = useState<LocalRecord | null>(null);
   const [products, setProducts] = useState<LocalRecord[]>([]);
   const [locations, setLocations] = useState<LocalRecord[]>([]);
@@ -264,7 +265,7 @@ export function PhysicalStockComposerScreen() {
           return;
         }
 
-        setDate(String(found.data.voucher_date ?? today).slice(0, 10));
+        setDate(toCalendarDate(found.data.voucher_date ?? today));
         setReference(String(found.data.reference_number ?? ''));
         setRemarks(String(found.data.remarks ?? ''));
         setLocationUuid(
@@ -308,7 +309,7 @@ export function PhysicalStockComposerScreen() {
               ),
               physicalQuantity: String(item.physical_quantity ?? ''),
               batchNumber: String(item.batch_number ?? ''),
-              expiryDate: String(item.expiry_date ?? '').slice(0, 10),
+              expiryDate: toCalendarDate(item.expiry_date),
               remarks: String(item.remarks ?? ''),
             } satisfies PhysicalStockLine,
           ];

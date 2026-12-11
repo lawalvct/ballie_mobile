@@ -33,6 +33,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { localDateOf } from '@/utils/calendar-date';
 
 type LoadState = 'ready' | 'loading' | 'not-found' | 'error';
 type PartyKind = 'customers' | 'vendors';
@@ -82,7 +83,7 @@ export function RecordFormScreen() {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statementFrom, setStatementFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
-  const [statementTo, setStatementTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [statementTo, setStatementTo] = useState(() => localDateOf());
   const scopeKey = session ? sessionScopeKey(session) : null;
   const canWrite = partyKind
     ? canCreateMobileParty(

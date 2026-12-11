@@ -22,6 +22,7 @@ import {
 } from '@/features/inventory/inventory-report-model';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 type IconComponent = ComponentType<{ size?: number; color?: string }>;
 type Metric = {
@@ -46,7 +47,7 @@ function money(value: unknown, currency: string): string {
 function readableDate(value: unknown): string {
   const text = textValue(value);
   if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return text || 'No date';
-  const [year, month, day] = text.slice(0, 10).split('-').map(Number);
+  const [year, month, day] = toCalendarDate(text).split('-').map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',

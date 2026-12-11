@@ -1,4 +1,5 @@
 import type { LocalRecord } from '@/database/repository';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 export type StockJournalEntryType = 'adjustment' | 'transfer' | 'consumption' | 'production';
 export type StockJournalTypeFilter = 'all' | StockJournalEntryType;
@@ -44,7 +45,7 @@ export function stockJournalStatus(record: LocalRecord): string {
 }
 
 export function stockJournalDate(record: LocalRecord): string {
-  return String(record.data.journal_date ?? record.updatedAt ?? '').slice(0, 10);
+  return toCalendarDate(record.data.journal_date ?? record.updatedAt);
 }
 
 export function stockJournalNumber(record: LocalRecord): string {

@@ -50,6 +50,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { DateField } from '@/components/ui/DateField';
 
 type JournalItem = { name: string; searchText: string };
 type JournalDisplayContext = StockJournalListContext & { items: JournalItem[] };
@@ -424,32 +425,22 @@ export function StockJournalScreen() {
             ) : null}
           </View>
           <View style={styles.dateFields}>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>From</Text>
-              <TextInput
-                accessibilityLabel="Stock journal date from"
-                autoCapitalize="none"
-                maxLength={10}
-                onChangeText={setDateFrom}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-                value={dateFrom}
-              />
-            </View>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>To</Text>
-              <TextInput
-                accessibilityLabel="Stock journal date to"
-                autoCapitalize="none"
-                maxLength={10}
-                onChangeText={setDateTo}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-                value={dateTo}
-              />
-            </View>
+            <DateField
+              label="From"
+              title="Choose start date"
+              accessibilityLabel="Stock journal date from"
+              value={dateFrom}
+              onChange={setDateFrom}
+              maximumDate={dateTo || undefined}
+            />
+            <DateField
+              label="To"
+              title="Choose end date"
+              accessibilityLabel="Stock journal date to"
+              value={dateTo}
+              onChange={setDateTo}
+              minimumDate={dateFrom || undefined}
+            />
           </View>
           {invalidDate || reversedDateRange ? (
             <Text style={styles.dateError}>

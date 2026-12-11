@@ -53,6 +53,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { localDateOf, toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type AccountPickerState = {
   entryId: string;
@@ -61,7 +63,7 @@ type AccountPickerState = {
   filter: VoucherAccountFilter;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateOf();
 const routeValue = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] ?? '' : value ?? '';
 const emptyEntry = (): VoucherDraftEntry => ({
   id: Crypto.randomUUID(),
@@ -165,7 +167,7 @@ export function VoucherComposerScreen() {
       : null)
     ?? preferredVoucherType(workflowGroup);
   const resolvedVoucherTypeId = selectedVoucherType?.id ?? null;
-  const resolvedDate = date || formData?.defaults?.voucher_date || today();
+  const resolvedDate = date || toCalendarDate(formData?.defaults?.voucher_date) || today();
   const tone = workflowTone(colors, resolvedWorkflowKey);
   const WorkflowIcon = workflowIcons[resolvedWorkflowKey];
   const workflowPickerItems: VoucherWorkflowKey[] = [
@@ -424,7 +426,17 @@ export function VoucherComposerScreen() {
 
             <Text style={styles.section}>Voucher details</Text>
             <View style={styles.card}>
-              <FormField label="Voucher date" value={resolvedDate} onChangeText={(value) => { setDate(value); setFormError(null); }} placeholder="YYYY-MM-DD" />
+              <DateField
+                variant="form"
+                label="Voucher date"
+                title="Choose voucher date"
+                value={resolvedDate}
+                onChange={(value) => {
+                  setDate(value);
+                  setFormError(null);
+                }}
+                clearable={false}
+              />
               <FormField label="Reference (optional)" value={reference} onChangeText={setReference} />
               <FormField label="Narration (optional)" value={narration} onChangeText={setNarration} multiline numberOfLines={2} style={styles.narrationInput} />
             </View>

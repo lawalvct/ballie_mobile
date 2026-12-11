@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 function routeValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
@@ -249,7 +250,7 @@ export function LedgerAccountDetailScreen() {
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Opening date</Text>
               <Text style={styles.infoValue}>
-                {String(account.opening_balance_date ?? '').slice(0, 10) || '—'}
+                {toCalendarDate(account.opening_balance_date) || '—'}
               </Text>
             </View>
             <View style={styles.divider} />
@@ -338,7 +339,7 @@ export function LedgerAccountDetailScreen() {
                       </Text>
                       <Text numberOfLines={1} style={styles.transactionMeta}>
                         {transaction.voucher_type || 'Posted transaction'} ·{' '}
-                        {String(transaction.date || transaction.created_at || '').slice(0, 10) ||
+                        {toCalendarDate(transaction.date || transaction.created_at) ||
                           'No date'}
                       </Text>
                     </View>

@@ -1,5 +1,6 @@
 import type { LocalRecord } from '@/database/repository';
 import { lineTotal, type DraftLine } from '@/features/documents/document-config';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 export type PartyPosition = {
   total: number;
@@ -76,7 +77,7 @@ function localCalendarDate(): string {
 }
 
 function calendarDate(value: unknown): string | null {
-  const text = String(value ?? '').slice(0, 10);
+  const text = toCalendarDate(value);
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
 }
 

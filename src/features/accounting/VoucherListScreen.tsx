@@ -33,6 +33,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type StatusFilter = 'all' | 'draft' | 'posted';
 
@@ -129,7 +131,7 @@ export function VoucherListScreen() {
         return false;
       if (voucherTypeFilter !== 'all' && String(voucher.voucher_type_id) !== voucherTypeFilter)
         return false;
-      const voucherDate = String(voucher.voucher_date ?? '').slice(0, 10);
+      const voucherDate = toCalendarDate(voucher.voucher_date);
       if (isCalendarDate(dateFrom) && voucherDate < dateFrom) return false;
       if (isCalendarDate(dateTo) && voucherDate > dateTo) return false;
       return !needle || voucherSearchText(voucher).includes(needle);
@@ -400,32 +402,22 @@ export function VoucherListScreen() {
             ) : null}
           </View>
           <View style={styles.dateFilters}>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>From</Text>
-              <TextInput
-                accessibilityLabel="Voucher date from"
-                autoCapitalize="none"
-                maxLength={10}
-                value={dateFrom}
-                onChangeText={setDateFrom}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-              />
-            </View>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>To</Text>
-              <TextInput
-                accessibilityLabel="Voucher date to"
-                autoCapitalize="none"
-                maxLength={10}
-                value={dateTo}
-                onChangeText={setDateTo}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.inkMuted}
-                style={styles.dateInput}
-              />
-            </View>
+            <DateField
+              label="From"
+              title="Choose start date"
+              accessibilityLabel="Voucher date from"
+              value={dateFrom}
+              onChange={setDateFrom}
+              maximumDate={dateTo || undefined}
+            />
+            <DateField
+              label="To"
+              title="Choose end date"
+              accessibilityLabel="Voucher date to"
+              value={dateTo}
+              onChange={setDateTo}
+              minimumDate={dateFrom || undefined}
+            />
           </View>
           {dateFilterError ? (
             <Text accessibilityRole="alert" style={styles.dateError}>
@@ -471,7 +463,7 @@ export function VoucherListScreen() {
           const draft = item.status.toLocaleLowerCase() === 'draft';
           const detail = item.narration || item.reference_number || 'No narration or reference';
           const formattedAmount = money(item.total_amount);
-          const voucherDate = String(item.voucher_date ?? '').slice(0, 10) || 'No date';
+          const voucherDate = toCalendarDate(item.voucher_date) || 'No date';
           return (
             <Pressable
               accessibilityRole="button"

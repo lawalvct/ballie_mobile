@@ -25,6 +25,13 @@ type Props = {
   maximumDate?: string;
   clearable?: boolean;
   title?: string;
+  /** `form` matches FormField sizing for use inside data-entry forms. */
+  variant?: 'compact' | 'form';
+  disabled?: boolean;
+  /** Validation message shown under the field, as in FormField. */
+  error?: string;
+  /** Screen-reader name when the visible label is short (e.g. "From"). */
+  accessibilityLabel?: string;
 };
 
 export function DateField({
@@ -36,6 +43,10 @@ export function DateField({
   maximumDate,
   clearable = true,
   title,
+  variant = 'compact',
+  disabled = false,
+  error,
+  accessibilityLabel,
 }: Props) {
   const { colors, styles } = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
@@ -43,6 +54,7 @@ export function DateField({
   const today = useMemo(() => toIsoDate(new Date()), []);
 
   const cells = useMemo(() => buildMonthGrid(visibleMonth), [visibleMonth]);
+  const form = variant === 'form';
 
   const openPicker = () => {
     setVisibleMonth(monthOf(value));
@@ -55,19 +67,39 @@ export function DateField({
   };
 
   return (
-    <View style={styles.group}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={form ? styles.formGroup : styles.group}>
+      <Text style={form ? styles.formLabel : styles.label}>{label}</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value ? readableDate(value) : placeholder}`}
+        accessibilityLabel={`${accessibilityLabel ?? label}: ${value ? readableDate(value) : placeholder}`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={openPicker}
-        style={({ pressed }) => [styles.field, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          form ? styles.formField : styles.field,
+          error ? styles.fieldError : null,
+          pressed && styles.pressed,
+        ]}
       >
-        <CalendarDays size={16} color={colors.inkMuted} />
-        <Text numberOfLines={1} style={[styles.fieldValue, !value && styles.fieldPlaceholder]}>
+        <CalendarDays
+          size={form ? 18 : 16}
+          color={form && !disabled ? colors.primary : colors.inkMuted}
+        />
+        <Text
+          numberOfLines={1}
+          style={[
+            form ? styles.formFieldValue : styles.fieldValue,
+            !value && (form ? styles.formFieldPlaceholder : styles.fieldPlaceholder),
+          ]}
+        >
           {value ? readableDate(value) : placeholder}
         </Text>
       </Pressable>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.errorText}>
+          {error}
+        </Text>
+      ) : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
@@ -195,6 +227,23 @@ const createStyles = (colors: ThemeColors) =>
     },
     fieldValue: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '700' },
     fieldPlaceholder: { color: colors.inkMuted, fontWeight: '500' },
+    formGroup: { marginBottom: 16 },
+    formLabel: { color: colors.ink, fontSize: 13, fontWeight: '700', marginBottom: 7 },
+    formField: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    formFieldValue: { flex: 1, color: colors.ink, fontSize: 16 },
+    formFieldPlaceholder: { color: '#9AA1B3' },
+    fieldError: { borderColor: colors.danger },
+    errorText: { color: colors.danger, fontSize: 12, marginTop: 5 },
     backdrop: {
       flex: 1,
       alignItems: 'center',

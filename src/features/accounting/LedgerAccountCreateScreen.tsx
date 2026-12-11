@@ -20,6 +20,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { DateField } from '@/components/ui/DateField';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 type PickerKind = 'group' | 'parent' | null;
 type PickerItem = { id: number; label: string; meta: string };
@@ -79,7 +81,8 @@ export function LedgerAccountCreateScreen() {
   const selectedGroup = allGroups.find((group) => group.id === groupId) ?? null;
   const selectedParent = (createData?.parent_accounts ?? []).find((account) => account.id === parentId) ?? null;
   const resolvedCode = code || (!codeEdited && createData ? suggestedCode(accountType, createData.parent_accounts.map((account) => account.code)) : '');
-  const resolvedOpeningDate = openingDate || createData?.defaults.opening_balance_date || '';
+  const resolvedOpeningDate =
+    openingDate || toCalendarDate(createData?.defaults.opening_balance_date) || '';
 
   const selectType = (type: LedgerAccountType) => {
     setAccountType(type);
@@ -168,7 +171,15 @@ export function LedgerAccountCreateScreen() {
         <View style={styles.card}>
           <AmountField label="Opening balance" value={openingBalance} onChangeText={setOpeningBalance} allowNegative placeholder="0.00" />
           <Text style={styles.helpText}>Use a negative amount only when the opening balance is opposite to this account type’s normal balance.</Text>
-          <FormField label="Opening balance date" value={resolvedOpeningDate} onChangeText={setOpeningDate} placeholder="YYYY-MM-DD" autoCapitalize="none" />
+          <DateField
+            variant="form"
+            label="Opening balance date"
+            title="Choose opening balance date"
+            value={resolvedOpeningDate}
+            onChange={setOpeningDate}
+            placeholder="Choose a date"
+            clearable={false}
+          />
         </View>
 
         <Text style={styles.sectionTitle}>Additional details</Text>

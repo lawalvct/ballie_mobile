@@ -32,6 +32,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 type CountStatus = 'all' | 'draft' | 'pending' | 'approved' | 'cancelled';
 
@@ -359,7 +360,7 @@ export function PhysicalStockScreen() {
                 </Text>
                 <Text numberOfLines={1} style={styles.rowMeta}>
                   {[
-                    String(item.data.voucher_date ?? '').slice(0, 10),
+                    toCalendarDate(item.data.voucher_date),
                     locationName(item),
                     `${countItems.toLocaleString()} product${countItems === 1 ? '' : 's'}`,
                   ]

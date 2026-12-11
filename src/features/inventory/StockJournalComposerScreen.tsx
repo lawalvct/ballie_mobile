@@ -61,6 +61,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { type ThemeColors, radius, shadow } from '@/theme/tokens';
 import { useThemedStyles } from '@/theme/use-theme';
+import { localDateOf, toCalendarDate } from '@/utils/calendar-date';
+import { DateField } from '@/components/ui/DateField';
 
 type SelectOption = { id: string; label: string; detail?: string };
 type SelectionFieldProps = {
@@ -246,7 +248,7 @@ export function StockJournalComposerScreen() {
   const [products, setProducts] = useState<LocalRecord[]>([]);
   const [locations, setLocations] = useState<LocalRecord[]>([]);
   const [entryType, setEntryType] = useState<StockJournalEntryType>('adjustment');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localDateOf());
   const [reference, setReference] = useState('');
   const [narration, setNarration] = useState('');
   const [fromLocation, setFromLocation] = useState('');
@@ -286,7 +288,7 @@ export function StockJournalComposerScreen() {
       if (!found) return;
       const requestedType = String(found.data.entry_type ?? 'adjustment') as StockJournalEntryType;
       setEntryType(entryTypes.includes(requestedType) ? requestedType : 'adjustment');
-      setDate(String(found.data.journal_date ?? new Date().toISOString()).slice(0, 10));
+      setDate(toCalendarDate(found.data.journal_date ?? new Date()));
       setReference(String(found.data.reference_number ?? ''));
       setNarration(String(found.data.narration ?? ''));
       setFromLocation(
@@ -353,7 +355,7 @@ export function StockJournalComposerScreen() {
               quantity: numberText(item.quantity, '1'),
               rate: numberText(item.rate),
               batchNumber: String(item.batch_number ?? ''),
-              expiryDate: String(item.expiry_date ?? '').slice(0, 10),
+              expiryDate: toCalendarDate(item.expiry_date),
               remarks: String(item.remarks ?? ''),
             } satisfies StockJournalLine,
           ];
@@ -718,16 +720,18 @@ export function StockJournalComposerScreen() {
             <Text style={styles.cardSubtitle}>Date, reference and reason</Text>
           </View>
         </View>
-        <FormField
-          editable={canEdit}
-          error={errors.date}
+        <DateField
+          variant="form"
           label="Journal date"
-          onChangeText={(value) => {
+          title="Choose journal date"
+          value={date}
+          onChange={(value) => {
             setDate(value);
             setErrors((current) => ({ ...current, date: undefined }));
           }}
-          placeholder="YYYY-MM-DD"
-          value={date}
+          error={errors.date}
+          clearable={false}
+          disabled={!canEdit}
         />
         <FormField
           editable={canEdit}
@@ -1138,13 +1142,15 @@ export function StockJournalComposerScreen() {
                   placeholder="Optional"
                   value={line.batchNumber}
                 />
-                <FormField
-                  editable={canEdit}
-                  error={lineErrors.expiryDate}
+                <DateField
+                  variant="form"
                   label="Expiry date"
-                  onChangeText={(expiryDate) => updateLine(index, { expiryDate })}
-                  placeholder="YYYY-MM-DD (optional)"
+                  title="Choose expiry date"
                   value={line.expiryDate}
+                  onChange={(expiryDate) => updateLine(index, { expiryDate })}
+                  placeholder="Optional"
+                  error={lineErrors.expiryDate}
+                  disabled={!canEdit}
                 />
                 <FormField
                   editable={canEdit}

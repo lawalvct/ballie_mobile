@@ -7,6 +7,7 @@ import type {
 } from '@/api/ledger-accounts';
 import { getDatabase } from '@/database';
 import { listRecords } from '@/database/repository';
+import { toCalendarDate } from '@/utils/calendar-date';
 
 export type CachedLedgerResult<T> = {
   data: T | null;
@@ -153,7 +154,7 @@ export function buildCachedLedgerAccountsData(
 }
 
 function voucherDate(snapshot: CachedLedgerEntrySnapshot): string {
-  return String(snapshot.voucher.voucher_date ?? '').slice(0, 10);
+  return toCalendarDate(snapshot.voucher.voucher_date);
 }
 
 function posted(snapshot: CachedLedgerEntrySnapshot): boolean {
