@@ -85,6 +85,8 @@
     "ios": "expo start --dev-client --ios",
     "ios:go": "expo start --go --ios",
     "web": "expo start --web",
+    "web:local": "node scripts/web-preview.js local",
+    "web:staging": "node scripts/web-preview.js staging",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
